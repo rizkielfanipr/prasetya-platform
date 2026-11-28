@@ -61,7 +61,15 @@ Consequences of that choice:
 
 ### 5. Write tools (draft-only, versioned, idempotent)
 
-`submit_research_source`, `submit_research_summary`, `submit_weekly_plan_draft`, `submit_content_brief_draft`, `request_copy_generation`, `submit_revision_draft`, `complete_agent_run`.
+`submit_research`, `submit_weekly_plan_draft`, `submit_revision_draft`, `complete_agent_run`.
+
+**Amended 2026-11-28 (phase 3, see [`../hermes-phase-3-plan.md`](../hermes-phase-3-plan.md)):**
+
+- **A token writes for one person.** `hermes:token --actor=<username>` records `acting_user_id`. Every row Hermes writes names that active person, as `content:import-brand --actor` does, and carries `content_agent_run_id`. A token without an actor, or whose actor is inactive, is refused on every write (403). No service user is created.
+- **`submit_research`** replaces `submit_research_source` and `submit_research_summary`. One atomic call carries the query, a bounded summary, and up to 10 sources. Laravel never fetches the pages.
+- **A weekly plan is a proposal.** `submit_weekly_plan_draft` writes `content_weekly_plans` and its entries, never content items. A person accepts or rejects each entry in Kalender, and accepting creates the item as that person. `submit_content_brief_draft` is dropped: an entry carries its brief.
+- **`submit_revision_draft`** writes revision N+1 through `RevisionCopier`, only on a **Draft** item that came from an accepted Hermes entry, and only while `expected_revision` is still active. It never edits in place, never uses `SaveContentRevision` (which returns a Ready item to Draft), and never touches Ready or Published items.
+- **`request_copy_generation` is deferred.** Hermes writes copy itself, and Laravel's generation needs a queue worker that production lacks.
 
 Each write:
 
@@ -72,7 +80,7 @@ Each write:
 
 ### 6. Forbidden, by construction
 
-The API exposes **no** endpoint that approves, marks Ready, publishes, archives, or deletes content/assets, or that changes brand knowledge, campaigns, product facts, or credentials. The ADR-0011 architecture test is extended: no `Internal\Content` route may call `TransitionContentStatus`, `MarkContentReady`, `RecordPublication`, `ArchiveContent`, or any credential or brand-write action.
+The API exposes **no** endpoint that approves, marks Ready, publishes, archives, or deletes content/assets, or that changes brand knowledge, campaigns, product facts, or credentials. The ADR-0011 architecture test is extended: no `Internal\Content` route may call `TransitionContentStatus`, `MarkContentReady`, `RecordPublication`, `ArchiveContent`, or any credential or brand-write action. Hermes also never moves an item between statuses in *either* direction. Ready back to Draft is a status change too, so `ReturnContentToDraft` and `SaveContentRevision` are forbidden under `Internal\Content` and `Hermes\*` as well.
 
 ### 7. Local macOS runtime (Docker Desktop)
 
@@ -97,7 +105,8 @@ The API exposes **no** endpoint that approves, marks Ready, publishes, archives,
 ## Consequences
 
 - New infrastructure: two tables (`hermes_service_tokens`, `content_agent_runs`), a `hermes.*` scope in the existing `idempotency_keys`, an `AuthenticateHermes` middleware, a `hermes:token` artisan command, and the `Internal\Content` route group behind a config flag.
-- The tools are additive: they create `content_agent_runs`, `content_research_sources`, `content_weekly_plans` (new), and draft `content_revisions` only. They never transition status.
+- The tools are additive: they create `content_agent_runs`, `content_research_runs` and `content_research_sources`, `content_weekly_plans` and their entries (new), and draft `content_revisions` N+1 on accepted Hermes items only. They never transition status, and content items are created only by a person accepting an entry.
+- Phase 3 adds a review surface: **Usulan Hermes** in Kalender, where a person accepts or rejects each proposed entry.
 - Testing stays cheap: each tool is a route that can be faked and asserted against the database, plus an architecture test that the forbidden actions are unreachable from `Internal\Content`.
 - Operational cost: the owner must create and rotate a token, keep the flag off until the local pilot passes, and watch spend at the provider (`spent_usd` per run is informational). Turning it off stops Hermes with no data migration.
 - Deferred: image generation, assistant packaging, MCP, scheduling, and any non-draft automation all remain out of scope until this contract is proven in the local pilot.

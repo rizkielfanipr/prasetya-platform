@@ -19,7 +19,9 @@ use Illuminate\Support\Carbon;
  * @property string $public_id
  * @property int $content_brand_id
  * @property int|null $content_item_id
+ * @property int|null $content_agent_run_id set when Hermes submitted it (`provider` is then `hermes`)
  * @property string $query
+ * @property string|null $summary Hermes' summary of its research, untrusted text (ADR-0019 §5)
  * @property ResearchStatus $status
  * @property string $provider
  * @property int $max_results

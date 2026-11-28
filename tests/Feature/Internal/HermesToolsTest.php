@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Auth\Models\User;
 use App\Domain\Content\Exceptions\ContentActionRefused;
 use App\Domain\Content\Hermes\Actions\IssueHermesToken;
 use App\Domain\Content\Hermes\Models\HermesServiceToken;
@@ -21,7 +22,10 @@ beforeEach(function (): void {
 /** @param list<string> $abilities */
 function hermesToken(array $abilities = ['content:read']): string
 {
-    return app(IssueHermesToken::class)('hermes-test', $abilities)['plaintext'];
+    // A write ability needs a person to write as (ADR-0019 §5).
+    $actor = array_diff($abilities, ['content:read']) === [] ? null : admin();
+
+    return app(IssueHermesToken::class)('hermes-test', $abilities, $actor)['plaintext'];
 }
 
 it('is a 404 on every tool while the flag is off', function (string $uri): void {
@@ -84,7 +88,7 @@ it('is a 404 for an unknown or inactive brand and a 422 without a brand code', f
 });
 
 it('mints a token once from the command line and stores only its hash', function (): void {
-    test()->artisan('hermes:token hermes-local-macos --abilities=content:read,content:draft')
+    test()->artisan('hermes:token', ['name' => 'hermes-local-macos', '--abilities' => 'content:read,content:draft', '--actor' => admin()->username])
         ->expectsOutputToContain('tidak akan ditampilkan lagi')
         ->assertSuccessful();
 
@@ -101,5 +105,13 @@ it('refuses an ability outside the allowed set', function (): void {
         ->toThrow(ContentActionRefused::class, 'content:publish');
 
     test()->artisan('hermes:token x --abilities=content:publish')->assertFailed();
+    expect(HermesServiceToken::query()->count())->toBe(0);
+});
+
+it('refuses a write ability without an active person to write as', function (): void {
+    test()->artisan('hermes:token x --abilities=content:read,content:plan')->expectsOutputToContain('butuh --actor')->assertFailed();
+    test()->artisan('hermes:token', ['name' => 'x', '--abilities' => 'content:plan', '--actor' => 'tidak-ada'])->assertFailed();
+    test()->artisan('hermes:token', ['name' => 'x', '--abilities' => 'content:plan', '--actor' => User::factory()->create(['is_active' => false])->username])->assertFailed();
+
     expect(HermesServiceToken::query()->count())->toBe(0);
 });

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\BackOffice\Content;
 
 use App\Domain\Content\Enums\ContentStatus;
+use App\Domain\Content\Hermes\Models\ContentWeeklyPlan;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentItem;
 use App\Domain\Content\Support\PostingQueue;
 use App\Http\Presenters\ContentBrandPresenter;
 use App\Http\Presenters\ContentPresenter;
+use App\Http\Presenters\ContentProposalPresenter;
 use App\Http\Requests\BackOffice\Content\ContentFilterRequest;
 use App\Support\BusinessTime;
 use App\Support\Paginated;
@@ -57,6 +59,9 @@ final class ContentCalendarController
                 'direction' => $direction,
             ],
             'reminders' => self::reminders($queue),
+            // Hermes proposals still waiting for a person, whatever month is shown (ADR-0019 §5).
+            'proposals' => ContentWeeklyPlan::query()->with(['brand', 'entries'])->where('status', ContentWeeklyPlan::PROPOSED)->orderBy('week_start')->limit(10)->get()
+                ->map(ContentProposalPresenter::summary(...))->values()->all(),
             'manageCampaigns' => $request->boolean('manage_campaigns'),
             'manageThemes' => $request->boolean('manage_themes'),
             ...self::options(),

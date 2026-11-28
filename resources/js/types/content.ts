@@ -342,7 +342,7 @@ export interface ResearchSource {
     title: string;
     summary: string | null;
     trust: SourceTrust;
-    origin: 'SEARCH' | 'MANUAL';
+    origin: 'SEARCH' | 'MANUAL' | 'HERMES';
     relevance: number | null;
     publishedOn: string | null;
     fetchedAt: string;
@@ -352,6 +352,42 @@ export interface ResearchSource {
 export type PostingStep = 'image' | 'caption' | 'alt_text' | 'account';
 
 export type ToPostRow = ContentRow & { daysLate: number };
+
+/** A Hermes weekly plan proposal still waiting for a person (ADR-0019 §5). Hermes' text: render as plain text only. */
+export interface ProposalSummary {
+    id: string;
+    brand: string;
+    weekStart: string;
+    weekEnd: string;
+    objective: string;
+    pending: number;
+    total: number;
+}
+
+export type ProposalDecision = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+
+export interface ProposalEntry {
+    id: string;
+    plannedAt: string;
+    day: string;
+    title: string;
+    idea: string;
+    theme: string | null;
+    campaign: string | null;
+    topic: string | null;
+    rationale: string | null;
+    warnings: string[];
+    decision: ProposalDecision;
+    item: { id: string; title: string } | null;
+    sources: { id: string; title: string; url: string; domain: string }[];
+}
+
+export interface ProposalDetail extends ProposalSummary {
+    strategy: string;
+    status: 'PROPOSED' | 'REVIEWED';
+    research: { id: string; query: string; summary: string | null }[];
+    entries: ProposalEntry[];
+}
 
 /** Ready posts due today or earlier, oldest first; `total` counts beyond the items shown. */
 export interface PostingReminders {

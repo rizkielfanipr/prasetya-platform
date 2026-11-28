@@ -285,7 +285,7 @@ Artisan::command('content:eval-copy {--file=resources/content-eval/copy-v1.json}
 })->purpose('Evaluate the configured content AI provider against the copy scenarios');
 
 // Hermes internal tool API (ADR-0019): mint or revoke a service token. The plaintext is printed once, never stored.
-Artisan::command('hermes:token {name? : e.g. hermes-local-macos} {--abilities=content:read : Comma-separated} {--revoke= : Public id of the token to revoke}', function (IssueHermesToken $issue, RevokeHermesToken $revokeToken): int {
+Artisan::command('hermes:token {name? : e.g. hermes-local-macos} {--abilities=content:read : Comma-separated} {--actor= : Username Hermes writes as; required for write abilities} {--revoke= : Public id of the token to revoke}', function (IssueHermesToken $issue, RevokeHermesToken $revokeToken): int {
     $revokeId = (string) $this->option('revoke');
     if ($revokeId !== '') {
         if (! $revokeToken($revokeId)) {
@@ -298,8 +298,16 @@ Artisan::command('hermes:token {name? : e.g. hermes-local-macos} {--abilities=co
         return Command::SUCCESS;
     }
 
+    $username = trim((string) $this->option('actor'));
+    $actor = $username === '' ? null : User::query()->where('username', Username::normalize($username))->first();
+    if ($username !== '' && $actor === null) {
+        $this->error("Pengguna {$username} tidak ditemukan.");
+
+        return Command::FAILURE;
+    }
+
     try {
-        $issued = $issue((string) $this->argument('name'), array_values(array_filter(array_map('trim', explode(',', (string) $this->option('abilities'))))));
+        $issued = $issue((string) $this->argument('name'), array_values(array_filter(array_map('trim', explode(',', (string) $this->option('abilities'))))), $actor);
     } catch (ContentActionRefused $refused) {
         $this->error($refused->getMessage());
 
