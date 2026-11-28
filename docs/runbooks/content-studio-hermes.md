@@ -46,30 +46,49 @@ Everything Hermes needs lives in [`deploy/hermes/`](../../deploy/hermes/):
 ### 1. Install and pin (approval required)
 
 1. Install Docker Desktop, then check `docker --version` and `docker compose version`.
-2. Pull a versioned Hermes tag (`nousresearch/hermes-agent:X.Y.Z`, never `latest`) and a Squid tag (`ubuntu/squid`, **verify**). Then read their digests with `docker image inspect --format '{{index .RepoDigests 0}}' <image>`.
+2. Pull a versioned Hermes tag (`nousresearch/hermes-agent:vX.Y.Z`, never `latest`, `canary`, `rc`, or `-desktop`) and a Squid tag (`ubuntu/squid`, **verify**). Then read their digests with `docker image inspect --format '{{index .RepoDigests 0}}' <image>`.
 3. Write `HERMES_IMAGE=nousresearch/hermes-agent:X.Y.Z@sha256:…` and `EGRESS_IMAGE=…@sha256:…` into `deploy/hermes/.env` (git-ignored), and record both here:
 
 | Image | Pinned reference | Pulled on |
 |---|---|---|
-| Hermes | _not pulled yet_ | |
-| Egress proxy | _not pulled yet_ | |
+| Hermes | `nousresearch/hermes-agent:v0.23.5@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854` (= `stable`, arm64, 4.4 GB) | 2026-11-28 |
+| Egress proxy | `ubuntu/squid:7.2-26.04_stable@sha256:51e524f1b8c72b5ce15c288ba0b1618771cee09dc1a317b0dd7d81dc4f441312` (arm64, 192 MB) | 2026-11-28 |
+
+Docker Desktop 4.100.1 (Engine 29.9.3, Compose v5.7.1), installed 2026-11-28; its VM has 8 CPUs and about 3.8 GB of memory. Hermes tags carry a `v` (`v0.23.5`), unlike the docs' `X.Y.Z`.
 
 ### 2. Spike: verify before relying on anything
 
 Use no Content Studio token yet. Record each result here and fix `deploy/hermes/` when one differs:
 
-- [ ] The container runs as a non-root user. Record its UID.
-- [ ] The entrypoint works with `cap_drop: [ALL]`; otherwise add back only the capability it names.
-- [ ] `hermes tools list` gives the exact toolset names. Update `agent.disabled_toolsets` so only web search and the Content Studio tools remain.
-- [ ] `python3` exists in the image, and `/reload-mcp` lists the 14 `mcp_content_studio_*` tools.
-- [ ] Traffic leaves only through the proxy: an allowlisted host works, and any other host fails.
-- [ ] `host.docker.internal:8000` reaches `php artisan serve` bound to `127.0.0.1`. If not, document the narrowest alternative, and never bind to all interfaces without a firewall.
-- [ ] The skill folder format is accepted from `~/.hermes/skills/`.
+Spike done on 2026-11-28 with v0.23.5, without any key or Content Studio token:
+
+- [x] **User.** The image *must* start as root: s6-overlay boots, remaps its `hermes` user to `HERMES_UID`/`HERMES_GID`, chowns `/opt/data`, then drops to that user (`s6-setuidgid`). `--user` is refused by the image. Commands ran as `uid=501(hermes)`, the Mac user, set in `deploy/hermes/.env`.
+- [x] **Capabilities.**
+  - With `cap_drop: [ALL]` alone, startup fails (exit 111).
+  - The minimum is exactly `CHOWN, SETUID, SETGID, FOWNER, KILL`. Without `FOWNER` a cont-init `chmod` fails; without `KILL` the container hangs on stop.
+  - The Squid rock runs as UID 584792 and needs none.
+- [x] **Toolsets** (`hermes tools list`). On by default: `web`, `browser`, `terminal`, `file`, `code_execution`, `vision`, `image_gen`, `tts`, `skills`, `todo`, `memory`, `session_search`, `connections`, `clarify`, `delegation`, `cronjob`, `computer_use`. After `config.example.yaml` only `web`, `skills`, `todo`, `clarify`, and the MCP server remain. There is no `messaging` toolset.
+- [x] **Adapter.** `python3` is Python 3.14.9 in `/opt/hermes/.venv`. `hermes mcp test content_studio` reports "Connected" and "Tools discovered: 14".
+- [x] **Egress**, probed from inside the Hermes container on the internal network:
+  - `api.tavily.com` works through the proxy;
+  - `example.com` gets 403 from the proxy;
+  - a direct connection has no DNS and no route;
+  - raw TCP is blocked;
+  - another host port (3306) gets 403 from the proxy.
+- [x] **Laravel.** `host.docker.internal:8000` reaches `php artisan serve` bound to `127.0.0.1` through the proxy (`/api/v1/health` → 200), so no wider bind is needed.
+- [x] **Skill.** `~/.hermes/skills/content-strategist/SKILL.md` lists as `local`, `enabled`.
+
+Also observed:
+
+- On first start Hermes seeds `~/.hermes` with a large commented `config.yaml`, a `.env` template (mode 600), and 44 bundled skills.
+- The spike kept the seeded config as `~/.hermes/config.seeded.yaml` and installed the trimmed `config.example.yaml`. Hermes accepts the minimal file and migrates it to schema 54, with a backup in `~/.hermes/backups/config/`.
+- The installed copy still holds placeholders (`spike-no-token`) until step 3.
+- Docker Desktop's VM has about 3.8 GB, so Hermes' limit is 3 GB.
 
 ### 3. Keys and token (the owner types them)
 
-1. `docker compose -f deploy/hermes/compose.yaml run --rm hermes setup`. The owner types a **new** model key, separate from `CONTENT_TEXT_API_KEY` and capped at the provider, and a Tavily key. Then keep only that provider's domain in `egress/allowlist.txt`.
-2. Copy `config.example.yaml` to `~/.hermes/config.yaml`, then `chmod 600 ~/.hermes/config.yaml ~/.hermes/.env`, and copy the skill folder to `~/.hermes/skills/`.
+1. Add `HERMES_UID`/`HERMES_GID` (`id -u`, `id -g`) to `deploy/hermes/.env` if missing. Then `docker compose -f deploy/hermes/compose.yaml run --rm hermes setup`. The owner types a **new** model key, separate from `CONTENT_TEXT_API_KEY` and capped at the provider, and a Tavily key. Then keep only that provider's domain in `egress/allowlist.txt`.
+2. Copy `config.example.yaml` over `~/.hermes/config.yaml` again if setup rewrote it (keep only the provider and model the wizard chose), then `chmod 600 ~/.hermes/config.yaml ~/.hermes/.env`, and copy the skill folder to `~/.hermes/skills/`.
 3. In the local `.env` only: `CONTENT_HERMES_ENABLED=true`, then `php artisan config:clear` and `php artisan serve`.
 4. Run `php artisan hermes:token hermes-local-macos --abilities=content:read,content:research,content:plan,content:draft --actor=<owner username>` and paste the token into `CONTENT_STUDIO_TOKEN` in `~/.hermes/config.yaml`.
 

@@ -11,11 +11,33 @@ web:
   backend: tavily # TAVILY_API_KEY in ~/.hermes/.env
 
 agent:
-  # Only web search and the Content Studio tools stay. Laravel is the source of truth, so memory is off too.
-  # verify: take the exact names from `hermes tools list` and update this list and the runbook.
-  disabled_toolsets: [terminal, file, code_execution, browser, messaging, memory]
+  # Names from `hermes tools list` on v0.23.5 (spike, 2026-11-28). Kept: web (research), skills (loads the
+  # content-strategist skill), todo and clarify (local, harmless), and the Content Studio MCP tools. Everything that
+  # can run code, touch files, drive a browser or the desktop, schedule, delegate, or remember is off; Laravel is the
+  # source of truth. Already-off toolsets are listed too, so a future default cannot switch them on.
+  disabled_toolsets:
+    - terminal
+    - file
+    - code_execution
+    - browser
+    - computer_use
+    - delegation
+    - cronjob
+    - memory
+    - session_search
+    - connections
+    - vision
+    - image_gen
+    - tts
+    - video
+    - video_gen
+    - x_search
+    - stt
+    - kanban
+    - context_engine
+    - a2a
 
-# Belt and braces should a toolset name above be wrong (verify).
+# Belt and braces: gate writes too, should a toolset above ever come back on.
 memory:
   write_approval: true
 skills:
