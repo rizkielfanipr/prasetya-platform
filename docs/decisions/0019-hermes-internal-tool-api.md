@@ -89,7 +89,7 @@ The API exposes **no** endpoint that approves, marks Ready, publishes, archives,
 
 ### 7. Local macOS runtime (Docker Desktop)
 
-- Hermes runs as a pinned-image container via Compose; its data lives in `~/.hermes`, outside the repo. No key in `compose.yaml` or Laravel `.env`; secrets are injected at run time.
+- Hermes runs as a pinned-image container via Compose; its data lives outside the repo, in a Docker volume (amended 2026-11-28: a Mac bind mount breaks Hermes' private control socket). The Content Studio token is a Compose secret from a mode-600 file, never in its config. No key in `compose.yaml` or Laravel `.env`; secrets are injected at run time.
 - Hermes calls `http://host.docker.internal:8000/api/internal/content/...` (the `php artisan serve` port) with a local-only token created by `php artisan hermes:token`, which the owner pastes into the Hermes secret store.
 - The internal route group is gated by config `content.hermes.enabled`; when off (the default) every `/api/internal/*` route returns `404`, so a misconfigured or absent Hermes changes nothing.
 - No permanent scheduler and no risky tools in phase 5; runs are started by hand.

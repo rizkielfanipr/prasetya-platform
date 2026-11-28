@@ -17,6 +17,12 @@
 > - The image must boot as root under s6-overlay, so `cap_drop: [ALL]` gets back exactly `CHOWN, SETUID, SETGID, FOWNER, KILL`, with `HERMES_UID`/`HERMES_GID` mapping its user to the Mac user.
 > - Many toolsets are on by default, including `terminal`, `file`, `code_execution`, `browser`, and `computer_use`. The config now disables all but `web`, `skills`, `todo`, and `clarify`.
 > - The adapter, the egress allowlist, the route to Laravel bound to `127.0.0.1`, and the skill all work as planned.
+>
+> **First pilot attempt** (2026-11-28):
+>
+> - `hermes chat` always starts a local gateway on a Unix socket in `/opt/data`, and on the `~/.hermes` bind mount the socket showed mode 0755, so Hermes refused it.
+> - Hermes data therefore moved to the `hermes-data` Docker volume, which also needs `DAC_READ_SEARCH` so root can enter the private `/opt/data`.
+> - The Content Studio token moved out of `config.yaml` into a Compose secret (`~/.hermes-secrets/content_studio_token`), which the adapter reads through `CONTENT_STUDIO_TOKEN_FILE`.
 - Depends on: [ADR-0019](decisions/0019-hermes-internal-tool-api.md) (phases 1–3b in #11, #13, #14, #15), [`runbooks/content-studio-hermes.md`](runbooks/content-studio-hermes.md)
 - Related: [`content-studio-ai-planning-plan.md`](content-studio-ai-planning-plan.md) (Standar runtime Hermes, Fase 5), [`content-studio-ai-implementation-prompt.md`](content-studio-ai-implementation-prompt.md) §13
 

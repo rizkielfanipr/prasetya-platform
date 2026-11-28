@@ -9,7 +9,9 @@ Standard library only (Python 3.9+), so it runs from a read-only mount without i
 
 Environment (from the `env` block of Hermes' config.yaml; stdio servers get a filtered environment):
   CONTENT_STUDIO_URL    e.g. http://host.docker.internal:8000
-  CONTENT_STUDIO_TOKEN  from `php artisan hermes:token`; never logged or echoed
+  CONTENT_STUDIO_TOKEN_FILE  a file holding the token from `php artisan hermes:token` (a Compose secret,
+                        /run/secrets/content_studio_token); preferred, so the token stays out of config.yaml
+  CONTENT_STUDIO_TOKEN  the token itself, when no file is given; either way never logged or echoed
   HTTP_PROXY/HTTPS_PROXY  the egress proxy, when Hermes runs behind one
 
 Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout. Diagnostics go to stderr only, without the token.
@@ -104,12 +106,26 @@ def idempotency_key(tool: str, arguments: Dict[str, Any]) -> str:
     return f"hermes-{digest[:48]}"
 
 
+def _token() -> str:
+    """The token file wins over the variable; an unreadable file counts as no token, never as an error that echoes it."""
+    path = os.environ.get("CONTENT_STUDIO_TOKEN_FILE", "")
+    if path:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                return handle.read().strip()
+        except OSError as error:
+            _log(f"token file unreadable: {type(error).__name__}")
+            return ""
+
+    return os.environ.get("CONTENT_STUDIO_TOKEN", "").strip()
+
+
 def call_laravel(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     path, idempotent, _, _ = TOOLS[tool]
     base = os.environ.get("CONTENT_STUDIO_URL", "").rstrip("/")
-    token = os.environ.get("CONTENT_STUDIO_TOKEN", "")
+    token = _token()
     if not base or not token:
-        return _result({"error": "CONTENT_STUDIO_URL dan CONTENT_STUDIO_TOKEN belum diisi di config.yaml."}, True)
+        return _result({"error": "CONTENT_STUDIO_URL dan token Content Studio (CONTENT_STUDIO_TOKEN_FILE atau CONTENT_STUDIO_TOKEN) belum diisi."}, True)
 
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Content-Type": "application/json"}
     if idempotent:

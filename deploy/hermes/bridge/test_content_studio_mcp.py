@@ -122,6 +122,25 @@ class AdapterTest(unittest.TestCase):
         self.assertTrue(result["isError"])
         self.assertEqual(len(FakeLaravel.requests), 1)
 
+    def test_reads_the_token_from_a_file_before_the_variable(self) -> None:
+        import tempfile
+
+        with tempfile.NamedTemporaryFile("w", suffix=".token", delete=False) as handle:
+            handle.write("from-file-token\n")
+        try:
+            os.environ["CONTENT_STUDIO_TOKEN_FILE"] = handle.name
+            self.call("get_brand_profile", {"brand_code": "WEBWORKS"})
+            self.assertEqual(FakeLaravel.requests[-1]["headers"]["Authorization"], "Bearer from-file-token")
+
+            os.environ["CONTENT_STUDIO_TOKEN_FILE"] = handle.name + ".missing"
+            result = self.call("get_brand_profile", {"brand_code": "WEBWORKS"})["result"]
+            self.assertTrue(result["isError"])
+            self.assertEqual(len(FakeLaravel.requests), 1)
+            self.assertNotIn("from-file-token", json.dumps(result))
+        finally:
+            os.environ.pop("CONTENT_STUDIO_TOKEN_FILE", None)
+            os.unlink(handle.name)
+
     def test_reports_an_unreachable_server_as_a_tool_error(self) -> None:
         os.environ["CONTENT_STUDIO_URL"] = "http://127.0.0.1:9"
 

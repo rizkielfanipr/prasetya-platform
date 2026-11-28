@@ -1,5 +1,5 @@
 # Hermes Agent configuration for the Content Studio pilot (ADR-0019 §1, §7; docs/hermes-phase-4-plan.md).
-# Copy to ~/.hermes/config.yaml, `chmod 600` it, and fill every <...>. Never commit the filled copy.
+# Merged into the hermes-data volume's /opt/data/config.yaml (see the runbook); fill every <...>. Never commit a filled copy.
 # Keys for the model provider and Tavily are typed by the owner in `hermes setup` and live in ~/.hermes/.env.
 # Keys marked "verify" come from the docs' summary, not verbatim text, and are confirmed in the spike.
 
@@ -50,7 +50,8 @@ mcp_servers:
     # Stdio servers get a filtered environment, so everything the adapter needs is listed here.
     env:
       CONTENT_STUDIO_URL: "http://host.docker.internal:8000"
-      CONTENT_STUDIO_TOKEN: "<paste the token printed by php artisan hermes:token; shown once>"
+      # The token is a Compose secret (compose.yaml), never written here.
+      CONTENT_STUDIO_TOKEN_FILE: "/run/secrets/content_studio_token"
       HTTP_PROXY: "http://egress:3128"
       HTTPS_PROXY: "http://egress:3128"
     tools:

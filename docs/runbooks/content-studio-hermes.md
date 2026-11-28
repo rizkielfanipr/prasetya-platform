@@ -38,7 +38,7 @@ Everything Hermes needs lives in [`deploy/hermes/`](../../deploy/hermes/):
 - `compose.yaml`: Hermes and the egress proxy. No port is published, and there are no secrets.
 - `bridge/content_studio_mcp.py`: the MCP stdio adapter to the Content Studio tools. Its tests run in CI.
 - `egress/`: the Squid allowlist.
-- `config.example.yaml`: the template for `~/.hermes/config.yaml`.
+- `config.example.yaml`: the template for Hermes' `config.yaml`, which lives in the `hermes-data` Docker volume (see step 3).
 - `skills/content-strategist/`: the working method.
 
 **Each install step needs the owner's explicit yes, given just before it runs.**
@@ -66,6 +66,7 @@ Spike done on 2026-11-28 with v0.23.5, without any key or Content Studio token:
 - [x] **Capabilities.**
   - With `cap_drop: [ALL]` alone, startup fails (exit 111).
   - The minimum is exactly `CHOWN, SETUID, SETGID, FOWNER, KILL`. Without `FOWNER` a cont-init `chmod` fails; without `KILL` the container hangs on stop.
+  - **Update, first pilot attempt:** on a Docker *volume* (below), the minimum also includes `DAC_READ_SEARCH`, because root must `cd` into the private `/opt/data` (0700, owned by the remapped user) before dropping to it. That capability only reads and traverses; it grants no write.
   - The Squid rock runs as UID 584792 and needs none.
 - [x] **Toolsets** (`hermes tools list`). On by default: `web`, `browser`, `terminal`, `file`, `code_execution`, `vision`, `image_gen`, `tts`, `skills`, `todo`, `memory`, `session_search`, `connections`, `clarify`, `delegation`, `cronjob`, `computer_use`. After `config.example.yaml` only `web`, `skills`, `todo`, `clarify`, and the MCP server remain. There is no `messaging` toolset.
 - [x] **Adapter.** `python3` is Python 3.14.9 in `/opt/hermes/.venv`. `hermes mcp test content_studio` reports "Connected" and "Tools discovered: 14".
@@ -87,10 +88,28 @@ Also observed:
 
 ### 3. Keys and token (the owner types them)
 
-1. Add `HERMES_UID`/`HERMES_GID` (`id -u`, `id -g`) to `deploy/hermes/.env` if missing. Then `docker compose -f deploy/hermes/compose.yaml run --rm hermes setup`. The owner types a **new** model key, separate from `CONTENT_TEXT_API_KEY` and capped at the provider, and a Tavily key. Then keep only that provider's domain in `egress/allowlist.txt`.
-2. Copy `config.example.yaml` over `~/.hermes/config.yaml` again if setup rewrote it (keep only the provider and model the wizard chose), then `chmod 600 ~/.hermes/config.yaml ~/.hermes/.env`, and copy the skill folder to `~/.hermes/skills/`.
-3. In the local `.env` only: `CONTENT_HERMES_ENABLED=true`, then `php artisan config:clear` and `php artisan serve`.
-4. Run `php artisan hermes:token hermes-local-macos --abilities=content:read,content:research,content:plan,content:draft --actor=<owner username>` and paste the token into `CONTENT_STUDIO_TOKEN` in `~/.hermes/config.yaml`.
+**Where things live.** The first pilot attempt (2026-11-28) failed with `unsafe_control_permissions (/opt/data/gateway.sock has mode 0755, expected 0600)`:
+
+- `hermes chat` always starts Hermes' local gateway, which listens on a Unix socket in `/opt/data` (no port, no platform).
+- On a Mac folder bind mount, Docker Desktop does not carry `chmod` through to sockets, so Hermes refuses the socket.
+
+So:
+
+- **Hermes data** (`/opt/data`: config, keys from `setup`, sessions, skills) lives in the Docker volume `prasetya-hermes_hermes-data`.
+- **The Content Studio token** lives on the Mac in `~/.hermes-secrets/content_studio_token` (folder 700, file 600). It is mounted as a Compose secret at `/run/secrets/content_studio_token` and read through `CONTENT_STUDIO_TOKEN_FILE`, so it is never in `config.yaml`.
+
+**Steps:**
+
+1. Add `HERMES_UID`/`HERMES_GID` (`id -u`, `id -g`) to `deploy/hermes/.env` if missing. Then run `docker compose -f deploy/hermes/compose.yaml run --rm hermes setup` and choose **Blank Slate**:
+   - provider: *Custom endpoint*, `https://api.kelontongai.id/v1`, *Chat Completions*, the model;
+   - in the tool selector: only Web, Skills, Task Planning, and Clarify, then Tavily with its key;
+   - no bundled skills, plugins, MCP, or messaging.
+   The owner types both keys. Keep only that provider's domain in `egress/allowlist.txt`.
+2. Make sure the volume's `config.yaml` holds `agent.disabled_toolsets` and `mcp_servers.content_studio` from `config.example.yaml`; `setup` merges rather than replaces. Copy the skill folder into `/opt/data/skills/`. Without an editor in the image, use a one-off container that mounts the repo file and copies or merges it.
+3. In the local `.env` only: `CONTENT_HERMES_ENABLED=true`, then `php artisan migrate` (additive) and `php artisan config:clear`, with `php artisan serve` running.
+4. Run `php artisan hermes:token hermes-local-macos --abilities=content:read,content:research,content:plan,content:draft --actor=<owner username>` (type the username without `< >`). Then save the token into `~/.hermes-secrets/content_studio_token` with mode 600, for example `umask 077; pbpaste > ~/.hermes-secrets/content_studio_token` right after copying it.
+
+**One-off file operations on the volume** (migration, ownership): root in this container has no `DAC_OVERRIDE`, so add `--cap-add DAC_READ_SEARCH --cap-add DAC_OVERRIDE` to that single `docker compose run --rm --no-deps --entrypoint sh hermes …` only, never to `compose.yaml`. Leave everything owned by `HERMES_UID:HERMES_GID` (`chown -R` if a copy brought root-owned files).
 
 ### 4. One pilot session
 
@@ -112,7 +131,7 @@ Any one of these stops Hermes, and Content Studio keeps working by hand:
 - `php artisan hermes:token --revoke=<public id>`;
 - `CONTENT_HERMES_ENABLED=false`.
 
-Keep `~/.hermes` until it has been reviewed.
+Keep the `prasetya-hermes_hermes-data` volume until it has been reviewed. Remove everything with `docker compose -f deploy/hermes/compose.yaml down -v` (this deletes the volume), `rm -r ~/.hermes-secrets`, and the old `~/.hermes` folder from the first attempt, which still holds the model and Tavily keys.
 
 ## To be written in phase 5
 
