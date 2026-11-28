@@ -55,6 +55,11 @@ return [
         'official_suffixes' => ['go.id', 'ac.id', 'sch.id', 'prasetyawebworks.web.id', 'prasetyawebworks.com'],
         'summary_max_chars' => 600,
     ],
+    // Hermes internal tool API (ADR-0019). Off: every /api/internal/* route is a 404. Never commit `true`.
+    'hermes' => [
+        'enabled' => (bool) env('CONTENT_HERMES_ENABLED', false),
+        'token_abilities' => ['content:read', 'content:research', 'content:plan', 'content:draft'],
+    ],
     // Manual sources: the server fetches a page title only within these limits.
     'reader' => [
         'timeout_seconds' => 8,
