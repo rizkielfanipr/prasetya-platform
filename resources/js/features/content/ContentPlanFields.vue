@@ -5,37 +5,37 @@ import type { PlanOptions } from '@/types/content';
 import { computed, ref } from 'vue';
 
 /**
- * Title, planned time, pillar, campaign, and topic of an item. Inactive pillars and campaigns are offered only when
- * the item already has them, matching what the server accepts. With `newPillar` bound, a pillar can also be added by
- * name: pillars are labels (ADR-0017).
+ * Title, planned time, theme, campaign, and topic of an item. Inactive themes and campaigns are offered only when
+ * the item already has them, matching what the server accepts. With `newTheme` bound, a theme can also be added by
+ * name: themes are labels (ADR-0017, ADR-0018).
  */
 const props = defineProps<{
     idPrefix: string;
     options: PlanOptions;
-    errors: Partial<Record<'title' | 'planned_at' | 'pillar' | 'new_pillar' | 'campaign' | 'topic', string>>;
-    allowNewPillar?: boolean;
+    errors: Partial<Record<'title' | 'planned_at' | 'theme' | 'new_theme' | 'campaign' | 'topic', string>>;
+    allowNewTheme?: boolean;
 }>();
-const NEW_PILLAR = '__new__';
+const NEW_THEME = '__new__';
 const title = defineModel<string>('title', { required: true });
 const plannedAt = defineModel<string>('plannedAt', { required: true });
-const pillar = defineModel<string>('pillar', { required: true });
+const theme = defineModel<string>('theme', { required: true });
 const campaign = defineModel<string>('campaign', { required: true });
 const topic = defineModel<string>('topic', { required: true });
-const newPillar = defineModel<string>('newPillar', { default: '' });
-// Picking "Pilar baru…" keeps the select's value local; the form sends the name, never the marker.
+const newTheme = defineModel<string>('newTheme', { default: '' });
+// Picking "Tema baru…" keeps the select's value local; the form sends the name, never the marker.
 const choice = computed({
-    get: () => (adding.value ? NEW_PILLAR : pillar.value),
+    get: () => (adding.value ? NEW_THEME : theme.value),
     set: (value: string) => {
-        adding.value = value === NEW_PILLAR;
-        pillar.value = adding.value ? '' : value;
-        if (!adding.value) newPillar.value = '';
+        adding.value = value === NEW_THEME;
+        theme.value = adding.value ? '' : value;
+        if (!adding.value) newTheme.value = '';
     },
 });
 const adding = ref(false);
 
-const initialPillar = pillar.value;
+const initialTheme = theme.value;
 const initialCampaign = campaign.value;
-const pillars = computed(() => props.options.pillars.filter((p) => p.isActive || p.id === initialPillar));
+const themes = computed(() => props.options.themes.filter((t) => t.isActive || t.id === initialTheme));
 const campaigns = computed(() => props.options.campaigns.filter((c) => c.isActive || c.id === initialCampaign));
 const selectClass = 'h-11 w-full rounded-md border border-input bg-card px-3 text-sm aria-invalid:border-destructive';
 </script>
@@ -63,24 +63,24 @@ const selectClass = 'h-11 w-full rounded-md border border-input bg-card px-3 tex
             <Input :id="`${idPrefix}-planned`" v-model="plannedAt" type="datetime-local" class="h-11" :aria-describedby="describedBy" :aria-invalid="invalid" />
         </FormField>
         <div class="grid gap-4 sm:grid-cols-2">
-            <FormField :id="`${idPrefix}-pillar`" v-slot="{ describedBy, invalid }" label="Pilar" :error="errors.pillar">
-                <select :id="`${idPrefix}-pillar`" v-model="choice" :class="selectClass" :aria-describedby="describedBy" :aria-invalid="invalid">
-                    <option value="">Tanpa pilar</option>
-                    <option v-for="option in pillars" :key="option.id" :value="option.id">{{ option.name }}{{ option.isActive ? '' : ' (nonaktif)' }}</option>
-                    <option v-if="allowNewPillar" :value="NEW_PILLAR">Pilar baru…</option>
+            <FormField :id="`${idPrefix}-theme`" v-slot="{ describedBy, invalid }" label="Tema" :error="errors.theme">
+                <select :id="`${idPrefix}-theme`" v-model="choice" :class="selectClass" :aria-describedby="describedBy" :aria-invalid="invalid">
+                    <option value="">Tanpa tema</option>
+                    <option v-for="option in themes" :key="option.id" :value="option.id">{{ option.name }}{{ option.isActive ? '' : ' (nonaktif)' }}</option>
+                    <option v-if="allowNewTheme" :value="NEW_THEME">Tema baru…</option>
                 </select>
             </FormField>
             <FormField
                 v-if="adding"
-                :id="`${idPrefix}-new-pillar`"
+                :id="`${idPrefix}-new-theme`"
                 v-slot="{ describedBy, invalid }"
-                label="Nama pilar baru"
-                :error="errors.new_pillar"
+                label="Nama tema baru"
+                :error="errors.new_theme"
                 class="sm:col-span-2 sm:row-start-2"
             >
                 <Input
-                    :id="`${idPrefix}-new-pillar`"
-                    v-model="newPillar"
+                    :id="`${idPrefix}-new-theme`"
+                    v-model="newTheme"
                     class="h-11"
                     maxlength="80"
                     autocomplete="off"

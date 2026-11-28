@@ -9,7 +9,7 @@ use App\Domain\Content\Actions\UpdateContentDetails;
 use App\Domain\Content\Ai\CopyPromptBuilder;
 use App\Domain\Content\Models\ContentInsightSnapshot;
 use App\Domain\Content\Models\ContentItem;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Content\Support\ContentPlan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
@@ -18,11 +18,11 @@ use Inertia\Testing\AssertableInertia;
 
 beforeEach(fn () => contentSetUp());
 
-function published(string $title = 'Posting', ?ContentPillar $pillar = null, ?string $topic = null): ContentItem
+function published(string $title = 'Posting', ?ContentTheme $theme = null, ?string $topic = null): ContentItem
 {
     $item = readyItem();
-    if ($pillar !== null || $topic !== null) {
-        app(UpdateContentDetails::class)($item, new ContentPlan($item->title, $item->planned_at, $pillar, null, $topic), admin());
+    if ($theme !== null || $topic !== null) {
+        app(UpdateContentDetails::class)($item, new ContentPlan($item->title, $item->planned_at, $theme, null, $topic), admin());
     }
     $item->forceFill(['title' => $title])->save();
     app(MarkContentPublished::class)($item->refresh(), revisionId($item), now(), null, null, admin());
@@ -79,9 +79,9 @@ it('accepts a reading in the same minute as the posting', function (): void {
     ])->assertSessionHas('success');
 });
 
-it('summarises by pillar, campaign, and topic from each post\'s latest snapshot', function (): void {
-    $edukasi = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi', 'target_share' => 50]);
-    $promo = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo', 'target_share' => 30]);
+it('summarises by theme, campaign, and topic from each post\'s latest snapshot', function (): void {
+    $edukasi = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
+    $promo = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo']);
     $a = published('Tips SEO', $edukasi, 'SEO');
     $b = published('Tips domain', $edukasi, 'domain');
     $c = published('Promo landing', $promo, 'promo');
@@ -95,8 +95,8 @@ it('summarises by pillar, campaign, and topic from each post\'s latest snapshot'
     $summary = contentPage('/content/insights?days=30')['summary'];
 
     expect($summary['totals'])->toMatchArray(['posts' => 3, 'measured' => 3, 'reach' => 7000, 'saves' => 100])
-        ->and(collect($summary['byPillar'])->pluck('name')->all())->toBe(['Edukasi', 'Promo'])
-        ->and(collect($summary['byPillar'])->firstWhere('name', 'Edukasi'))->toMatchArray(['posts' => 2, 'avgReach' => 1500, 'avgEngagement' => 0.055])
+        ->and(collect($summary['byTheme'])->pluck('name')->all())->toBe(['Edukasi', 'Promo'])
+        ->and(collect($summary['byTheme'])->firstWhere('name', 'Edukasi'))->toMatchArray(['posts' => 2, 'avgReach' => 1500, 'avgEngagement' => 0.055])
         ->and(collect($summary['byTopic'])->pluck('name')->all())->toContain('seo', 'domain', 'promo')
         ->and($summary['top'][0])->toMatchArray(['title' => 'Tips SEO', 'reach' => 2000, 'engagement' => 0.1]);
 });
@@ -125,14 +125,13 @@ it('keeps posts outside the window and other brands out of the summary', functio
     $this->actingAs(admin())->get('/content/insights?days=7')->assertSessionHasErrors('days');
 });
 
-it('changes no rule, pillar, or prompt when insight is recorded', function (): void {
-    $pillar = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi', 'target_share' => 50]);
+it('changes no rule, theme, or prompt when insight is recorded', function (): void {
+    $theme = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
     $rules = brandRules(['voice' => 'Ramah']);
-    $item = published('X', $pillar);
+    $item = published('X', $theme);
     measure($item, ['reach' => 99999, 'likes' => 99999]);
 
     expect(webworks()->refresh()->current_profile_id)->toBe($rules->id)
-        ->and($pillar->refresh()->target_share)->toBe(50)
         ->and(CopyPromptBuilder::VERSION)->toBe('copy-v4');
 });
 

@@ -139,6 +139,11 @@ export const campaignPeriods: Record<ContentCampaign['period'] | 'off', StatusDe
     off: { label: 'Nonaktif (manual)', tone: 'neutral', icon: NoSymbolIcon },
 };
 
+export const themeStates: Record<'active' | 'off', StatusDefinition> = {
+    active: { label: 'Aktif', tone: 'success', icon: CheckCircleIcon },
+    off: { label: 'Nonaktif', tone: 'neutral', icon: NoSymbolIcon },
+};
+
 export const campaignPriorities: Record<CampaignPriority, string> = { HIGH: 'Tinggi', NORMAL: 'Normal', LOW: 'Rendah' };
 
 export const ruleSeverities: Record<RuleSeverity, StatusDefinition> = {

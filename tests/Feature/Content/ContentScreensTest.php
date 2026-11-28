@@ -9,6 +9,7 @@ use App\Domain\Content\Models\ContentItem;
 use App\Domain\Content\Support\ContentPlan;
 use App\Domain\Orders\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia;
 
 /* ADR-0011: Kalender, Konten, and the item workspace. */
@@ -20,30 +21,37 @@ function planned(string $title, string $utc, ?ContentBrand $brand = null): Conte
     return app(CreateContentItem::class)($brand ?? webworks(), new ContentPlan($title, CarbonImmutable::parse($utc)), admin());
 }
 
-it('shows one week, Monday to Sunday in business time', function (): void {
-    planned('Senin pagi WIB', '2026-11-08T17:30:00Z'); // Monday 9 Nov, 00:30 WIB.
-    planned('Minggu malam WIB', '2026-11-15T16:59:00Z'); // Sunday 15 Nov, 23:59 WIB.
-    planned('Minggu sebelumnya', '2026-11-08T16:59:00Z'); // Sunday 8 Nov, 23:59 WIB.
-    planned('Minggu berikutnya', '2026-11-15T17:00:00Z'); // Monday 16 Nov, 00:00 WIB.
+it('shows one month as a Monday-first grid, filling the neighbouring days', function (): void {
+    planned('Awal bulan', '2026-11-08T17:30:00Z'); // Monday 9 Nov, 00:30 WIB.
+    planned('Akhir bulan', '2026-11-30T16:59:00Z'); // Monday 30 Nov, 23:59 WIB.
+    planned('Bulan berikutnya', '2026-11-30T17:00:00Z'); // Tuesday 1 Dec, 00:00 WIB.
 
-    $props = contentPage('/content/calendar?week=2026-11-12');
+    $props = contentPage('/content/calendar?view=month&month=2026-11');
+    $month = $props['month'];
 
-    expect($props['week'])->toMatchArray(['start' => '2026-11-09', 'end' => '2026-11-15', 'previous' => '2026-11-02', 'next' => '2026-11-16'])
-        ->and($props['week']['days'])->toHaveCount(7)
-        ->and(collect($props['items'])->pluck('title')->all())->toBe(['Senin pagi WIB', 'Minggu malam WIB'])
-        ->and(collect($props['items'])->pluck('plannedDay')->all())->toBe(['2026-11-09', '2026-11-15']);
+    expect($month)->toMatchArray(['start' => '2026-11-01', 'end' => '2026-11-30', 'previous' => '2026-10', 'next' => '2026-12'])
+        ->and($month['weeks'])->toHaveCount(6)
+        ->and($month['weeks'][0])->toHaveCount(7)
+        ->and($month['weeks'][0][0]['date'])->toBe('2026-10-26')
+        // November 2026 starts on a Sunday, so the first Monday-first week holds 26 Oct to 1 Nov.
+        ->and(collect($month['weeks'][0])->where('inMonth', true)->pluck('date')->all())->toBe(['2026-11-01'])
+        ->and(collect($month['weeks'])->flatMap(fn (array $week): array => $week)->where('inMonth', true))->toHaveCount(30);
+
+    $items = collect($month['weeks'])->flatMap(fn (array $week): array => $week)->flatMap(fn (array $day): array => $day['items']);
+    expect($items->pluck('title')->sort()->values()->all())->toBe(['Akhir bulan', 'Awal bulan', 'Bulan berikutnya']);
 });
 
 it('renders the calendar page and filters it by status and brand', function (): void {
     $other = ContentBrand::factory()->create(['code' => 'SATAMU', 'name' => 'Satamu']);
     planned('Webworks', now()->toIso8601String());
     planned('Satamu', now()->toIso8601String(), $other);
+    $monthItems = static fn (string $query): Collection => collect(contentPage("/content/calendar?{$query}")['month']['weeks'])
+        ->flatMap(fn (array $week): array => $week)
+        ->flatMap(fn (array $day): array => $day['items']);
 
-    $this->actingAs(admin())->get('/content/calendar')->assertInertia(fn (AssertableInertia $page) => $page->component('content/ContentCalendarPage')->has('items', 2));
-
-    expect(contentPage('/content/calendar?brand=SATAMU')['items'])->toHaveCount(1)
-        ->and(contentPage('/content/calendar?status=READY')['items'])->toHaveCount(0)
-        ->and(contentPage('/content/calendar?status=DRAFT')['items'])->toHaveCount(2)
+    expect($monthItems('brand=SATAMU'))->toHaveCount(1)
+        ->and($monthItems('status=READY'))->toHaveCount(0)
+        ->and($monthItems('status=DRAFT'))->toHaveCount(2)
         // A bookmark on a retired status reads as the status it became.
         ->and(contentPage('/content/calendar?status=READY_FOR_REVIEW')['filters']['status'])->toBe('DRAFT')
         ->and(contentPage('/content/calendar?status=APPROVED')['filters']['status'])->toBe('READY')
@@ -53,7 +61,7 @@ it('renders the calendar page and filters it by status and brand', function (): 
 it('validates calendar and list filters', function (string $uri, string $field): void {
     $this->actingAs(admin())->get($uri)->assertSessionHasErrors($field);
 })->with([
-    ['/content/calendar?week=next-week', 'week'],
+    ['/content/calendar?month=2026-13', 'month'],
     ['/content/calendar?status=LIVE', 'status'],
     ['/content/calendar?view=list&sort=id', 'sort'],
     ['/content/calendar?view=list&direction=sideways', 'direction'],
@@ -87,9 +95,15 @@ it('hides archived items unless the archive filter asks for them', function (): 
     $this->actingAs(admin())->post("/content/items/{$archived->public_id}/archive", ['revision' => revisionId($archived)])->assertSessionHas('success');
     $titles = static fn (string $uri): array => collect(contentPage($uri)['list']['data'])->pluck('title')->all();
 
+    $monthTitles = collect(contentPage('/content/calendar')['month']['weeks'])
+        ->flatMap(fn (array $week): array => $week)
+        ->flatMap(fn (array $day): array => $day['items'])
+        ->pluck('title')
+        ->all();
+
     expect($titles('/content/calendar?view=list'))->toBe(['Masih jalan'])
         ->and($titles('/content/calendar?view=list&status=ARCHIVED'))->toBe(['Sudah dibatalkan'])
-        ->and(collect(contentPage('/content/calendar')['items'])->pluck('title')->all())->not->toContain('Sudah dibatalkan');
+        ->and($monthTitles)->not->toContain('Sudah dibatalkan');
 });
 
 it('redirects the retired Konten and Siap posting pages to the Kalender with the same filters, without a loop', function (): void {

@@ -9,11 +9,11 @@ use App\Domain\Auth\Models\User;
 use App\Domain\Content\Actions\AssistBrandKnowledge;
 use App\Domain\Content\Actions\SaveBrandKnowledge;
 use App\Domain\Content\Actions\SaveCampaign;
-use App\Domain\Content\Actions\SavePillar;
+use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Exceptions\ContentActionRefused;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentCampaign;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Content\Support\PostingRulesSection;
 use App\Http\Presenters\ContentBrandPresenter;
 use App\Http\Presenters\ContentPresenter;
@@ -21,7 +21,7 @@ use App\Http\Presenters\TransactionPresenter;
 use App\Http\Requests\BackOffice\Content\AssistBrandKnowledgeRequest;
 use App\Http\Requests\BackOffice\Content\SaveBrandKnowledgeRequest;
 use App\Http\Requests\BackOffice\Content\SaveCampaignRequest;
-use App\Http\Requests\BackOffice\Content\SavePillarRequest;
+use App\Http\Requests\BackOffice\Content\SaveThemeRequest;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -89,14 +89,14 @@ final class ContentBrandController
         });
     }
 
-    public function storePillar(SavePillarRequest $request, ContentBrand $brand, SavePillar $save): RedirectResponse
+    public function storeTheme(SaveThemeRequest $request, ContentBrand $brand, SaveTheme $save): RedirectResponse
     {
-        return $this->savePillar($request, $brand, null, $save);
+        return $this->saveTheme($request, $brand, null, $save);
     }
 
-    public function updatePillar(SavePillarRequest $request, ContentBrand $brand, ContentPillar $pillar, SavePillar $save): RedirectResponse
+    public function updateTheme(SaveThemeRequest $request, ContentBrand $brand, ContentTheme $theme, SaveTheme $save): RedirectResponse
     {
-        return $this->savePillar($request, $brand, $pillar, $save);
+        return $this->saveTheme($request, $brand, $theme, $save);
     }
 
     public function storeCampaign(SaveCampaignRequest $request, ContentBrand $brand, SaveCampaign $save): RedirectResponse
@@ -109,13 +109,13 @@ final class ContentBrandController
         return $this->saveCampaign($request, $brand, $campaign, $save);
     }
 
-    private function savePillar(SavePillarRequest $request, ContentBrand $brand, ?ContentPillar $pillar, SavePillar $save): RedirectResponse
+    private function saveTheme(SaveThemeRequest $request, ContentBrand $brand, ?ContentTheme $theme, SaveTheme $save): RedirectResponse
     {
-        return $this->attempt(function () use ($request, $brand, $pillar, $save): RedirectResponse {
+        return $this->attempt(function () use ($request, $brand, $theme, $save): RedirectResponse {
             $description = $request->validated('description');
-            $saved = $save($brand, $pillar, (string) $request->validated('name'), is_string($description) ? $description : null, (int) $request->validated('target_share'), $request->boolean('is_active'), $this->actor($request));
+            $saved = $save($brand, $theme, (string) $request->validated('name'), is_string($description) ? $description : null, $request->boolean('is_active'), $this->actor($request));
 
-            return back()->with('success', "Pilar {$saved->name} disimpan.");
+            return back()->with('success', "Tema {$saved->name} disimpan.");
         });
     }
 

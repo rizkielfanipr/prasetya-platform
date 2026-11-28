@@ -73,7 +73,9 @@ function change(pair: MetricPair): string {
                     ><span class="ml-2 whitespace-nowrap" data-testid="metric-value">{{ formatCurrency(summary.totalPaid.value) }}</span>
                 </p>
                 <p class="text-[13px] text-muted-foreground">
-                    <span class="whitespace-nowrap">Pendapatan masuk dari {{ formatNumber(summary.successful.value) }} transaksi<SeparatorDot /></span
+                    <span
+                        >Pendapatan masuk dari
+                        <span class="whitespace-nowrap">{{ formatNumber(summary.successful.value) }} transaksi<SeparatorDot /></span></span
                     ><span>{{ change(summary.totalPaid) }}</span>
                 </p>
                 <Link :href="listOf('PAID')" class="route-link">Lihat transaksi Paid<ArrowRightIcon class="size-3.5 stroke-2" aria-hidden="true" /></Link>

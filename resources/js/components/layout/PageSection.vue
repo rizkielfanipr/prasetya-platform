@@ -7,7 +7,7 @@ defineProps<{ title?: string; description?: string; flush?: boolean }>();
 </script>
 
 <template>
-    <section class="min-w-0 border-t border-border pt-4">
+    <section class="min-w-0 border-t border-border-strong pt-4">
         <header v-if="title || $slots.actions" class="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
                 <h2 v-if="title" class="text-sm font-extrabold">{{ title }}</h2>

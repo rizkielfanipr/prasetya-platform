@@ -19,7 +19,7 @@ const barClass: Record<Brand, string> = { WEBWORKS: 'bg-chart-webworks', SATAMU:
 </script>
 
 <template>
-    <section aria-labelledby="brands-heading" class="border-t border-border pt-4">
+    <section aria-labelledby="brands-heading" class="border-t border-border-strong pt-4">
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="brands-heading" class="text-sm font-extrabold">Dua Brand</h2>
             <p class="text-[13px] text-muted-foreground">Selalu kedua brand</p>

@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler);
 // Axis ticks and tooltips speak the board's type (DESIGN.md), not Chart.js's default sans.
-Chart.defaults.font.family = "'Overpass Variable', ui-sans-serif, system-ui, sans-serif";
+Chart.defaults.font.family = "'Inter Variable', ui-sans-serif, system-ui, sans-serif";
 
 const props = defineProps<{ points: RevenuePoint[]; brand: Brand | null }>();
 

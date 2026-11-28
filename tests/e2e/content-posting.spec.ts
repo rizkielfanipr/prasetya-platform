@@ -14,7 +14,7 @@ test('the Kalender is the workspace: its sections, a status filter, a list view,
     await expect(sections.getByRole('link', { name: 'Brand', exact: true })).toBeVisible();
     await expect(sections.getByRole('link', { name: /Pengaturan AI|Brand Knowledge/ })).toHaveCount(0);
 
-    const days = page.getByRole('list', { name: 'Konten minggu ini per hari' });
+    const days = page.getByRole('list', { name: 'Konten bulan ini per hari' });
     const status = page.getByRole('group', { name: 'Status konten' });
     await expect(status.getByRole('button', { name: 'Semua' })).toHaveAttribute('aria-pressed', 'true');
     await expect(days).not.toContainText('Promo lama yang dibatalkan'); // Archived: only under Filter lainnya.

@@ -1,8 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/overpass/wght.css';
-@import '@fontsource/overpass-mono/500.css';
-@import '@fontsource/overpass-mono/600.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
 
 @source '../views';
 @source '../js';
@@ -47,7 +46,10 @@
     --accent: var(--tint-100);
     --accent-foreground: #1b1f24;
     --destructive: #b91c1c;
-    --border: #f0e3d9;
+    /* Darker than the old #f0e3d9 so hairlines and section rules read clearly on white (owner, 2026-11-28). */
+    --border: #e6d3c4;
+    /* Section rules and table headers: one visible step stronger than a hairline. */
+    --border-strong: var(--tint-300);
     /*
      * Field strokes match the sidebar's hairline (owner, 2026-11-14), a conscious exception to the 3:1 boundary
      * rule recorded in PRODUCT.md and DESIGN.md. Checkboxes keep --input-strong: an unchecked box has no other cue.
@@ -92,9 +94,9 @@
 }
 
 @theme inline {
-    --font-sans: 'Overpass Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-heading: 'Overpass Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'Overpass Mono', ui-monospace, monospace;
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
     --color-tint-50: var(--tint-50);
     --color-tint-100: var(--tint-100);
@@ -129,6 +131,7 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
     --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
     --color-input: var(--input);
     --color-input-strong: var(--input-strong);
     --color-ring: var(--ring);

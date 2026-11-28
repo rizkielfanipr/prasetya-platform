@@ -12,9 +12,10 @@ use App\Domain\Content\Enums\CampaignPriority;
 use App\Domain\Content\Enums\ContentStatus;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentItem;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Content\Support\ContentPlan;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /* ADR-0011, phase 2: the same content always gets the same findings from the stored brand rules, with no AI. */
 
@@ -83,15 +84,15 @@ it('no longer lets a structured fact back a claim (ADR-0017)', function (): void
 it('warns about campaign periods, inactive plans, and repeated topics', function (): void {
     brandRules(['topic_repeat_days' => 14]);
     $campaign = app(SaveCampaign::class)(webworks(), null, 'Desember', null, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'), CampaignPriority::Normal, true, admin());
-    $pillar = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi', 'target_share' => 50]);
+    $theme = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
 
     $first = app(CreateContentItem::class)(webworks(), new ContentPlan('SEO dasar', CarbonImmutable::parse('2026-11-10T03:00:00Z'), topic: 'SEO'), admin());
     // Created inside the campaign, then moved outside it: an existing item keeps a warning, never a refusal.
-    $second = app(CreateContentItem::class)(webworks(), new ContentPlan('SEO lanjutan', CarbonImmutable::parse('2026-12-05T03:00:00Z'), $pillar, $campaign, ' seo '), admin());
-    app(UpdateContentDetails::class)($second, new ContentPlan('SEO lanjutan', CarbonImmutable::parse('2026-11-20T03:00:00Z'), $pillar, $campaign, ' seo '), admin());
-    $pillar->update(['is_active' => false]);
+    $second = app(CreateContentItem::class)(webworks(), new ContentPlan('SEO lanjutan', CarbonImmutable::parse('2026-12-05T03:00:00Z'), $theme, $campaign, ' seo '), admin());
+    app(UpdateContentDetails::class)($second, new ContentPlan('SEO lanjutan', CarbonImmutable::parse('2026-11-20T03:00:00Z'), $theme, $campaign, ' seo '), admin());
+    $theme->update(['is_active' => false]);
 
-    expect(findingCodes($second))->toBe(['topic_repeated', 'inactive_pillar', 'outside_campaign'])
+    expect(findingCodes($second))->toBe(['topic_repeated', 'inactive_theme', 'outside_campaign'])
         ->and(findingCodes($first))->toBe(['topic_repeated']);
 });
 
@@ -129,50 +130,54 @@ it('saves an edit of Ready content that breaks a brand rule as a Draft, which ca
     expect($item->refresh()->status)->toBe(ContentStatus::Draft);
 });
 
-it('plans an item with a pillar, campaign, and topic of its own brand only', function (): void {
-    $pillar = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi', 'target_share' => 50]);
-    $foreign = ContentPillar::query()->create(['content_brand_id' => ContentBrand::factory()->create()->id, 'name' => 'Lain', 'target_share' => 10]);
+it('plans an item with a theme, campaign, and topic of its own brand only', function (): void {
+    $theme = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
+    $foreign = ContentTheme::query()->create(['content_brand_id' => ContentBrand::factory()->create()->id, 'name' => 'Lain']);
     $item = draftItem();
     $uri = "/content/items/{$item->public_id}/details";
 
-    $this->actingAs(admin())->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'pillar' => $foreign->public_id])->assertSessionHas('error', 'Pilar ini milik brand lain.');
-    $this->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'pillar' => $pillar->public_id, 'topic' => 'SEO'])->assertSessionHas('success');
+    $this->actingAs(admin())->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'theme' => $foreign->public_id])->assertSessionHas('error', 'Tema ini milik brand lain.');
+    $this->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'theme' => $theme->public_id, 'topic' => 'SEO'])->assertSessionHas('success');
 
-    expect($item->refresh()->content_pillar_id)->toBe($pillar->id)->and($item->topic)->toBe('SEO');
+    expect($item->refresh()->content_theme_id)->toBe($theme->id)->and($item->topic)->toBe('SEO');
 
-    $pillar->update(['is_active' => false]);
-    $this->put($uri, ['title' => 'Judul baru', 'planned_at' => '2026-11-12T10:00', 'pillar' => $pillar->public_id, 'topic' => 'SEO'])->assertSessionHas('success');
+    $theme->update(['is_active' => false]);
+    $this->put($uri, ['title' => 'Judul baru', 'planned_at' => '2026-11-12T10:00', 'theme' => $theme->public_id, 'topic' => 'SEO'])->assertSessionHas('success');
     expect($item->refresh()->title)->toBe('Judul baru');
 });
 
-it('shows the week\'s pillar composition against targets and filters by pillar', function (): void {
-    $edukasi = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi', 'target_share' => 60]);
-    ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo', 'target_share' => 40]);
+it('shows the week\'s theme composition and filters by theme', function (): void {
+    $edukasi = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
+    ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo']);
     foreach (['2026-11-10', '2026-11-11'] as $day) {
         app(CreateContentItem::class)(webworks(), new ContentPlan("Edukasi {$day}", CarbonImmutable::parse("{$day}T03:00:00Z"), $edukasi), admin());
     }
-    app(CreateContentItem::class)(webworks(), new ContentPlan('Tanpa pilar', CarbonImmutable::parse('2026-11-12T03:00:00Z')), admin());
+    app(CreateContentItem::class)(webworks(), new ContentPlan('Tanpa tema', CarbonImmutable::parse('2026-11-12T03:00:00Z')), admin());
 
-    $props = contentPage('/content/calendar?week=2026-11-09');
-    $composition = $props['composition'][0];
+    $props = contentPage('/content/calendar?month=2026-11');
+    $composition = $props['month']['composition'][0];
+    $monthItems = static fn (string $query): Collection => collect(contentPage("/content/calendar?{$query}")['month']['weeks'])
+        ->flatMap(fn (array $week): array => $week)
+        ->flatMap(fn (array $day): array => $day['items']);
 
     expect($composition['total'])->toBe(3)
         ->and($composition['unassigned'])->toBe(1)
-        ->and(collect($composition['pillars'])->pluck('count', 'name')->all())->toBe(['Edukasi' => 2, 'Promo' => 0])
-        ->and(contentPage("/content/calendar?week=2026-11-09&pillar={$edukasi->public_id}")['items'])->toHaveCount(2)
-        ->and(contentPage("/content/calendar?view=list&pillar={$edukasi->public_id}")['list']['meta']['total'])->toBe(2);
+        ->and(collect($composition['themes'])->pluck('count', 'name')->all())->toBe(['Edukasi' => 2, 'Promo' => 0])
+        ->and($composition['themes'][0])->not->toHaveKey('targetShare')
+        ->and($monthItems("theme={$edukasi->public_id}"))->toHaveCount(2)
+        ->and(contentPage("/content/calendar?view=list&theme={$edukasi->public_id}")['list']['meta']['total'])->toBe(2);
 });
 
-it('adds a pillar by name from the plan, reusing one that already has the name (ADR-0017)', function (): void {
+it('adds a theme by name from the plan, reusing one that already has the name (ADR-0017, ADR-0018)', function (): void {
     $item = draftItem();
     $uri = "/content/items/{$item->public_id}/details";
 
-    $this->actingAs(admin())->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'new_pillar' => 'Di balik layar'])->assertSessionHas('success');
-    $pillar = ContentPillar::query()->sole();
-    expect($item->refresh()->content_pillar_id)->toBe($pillar->id)->and($pillar->target_share)->toBe(0);
+    $this->actingAs(admin())->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'new_theme' => 'Di balik layar'])->assertSessionHas('success');
+    $theme = ContentTheme::query()->sole();
+    expect($item->refresh()->content_theme_id)->toBe($theme->id)->and($theme->is_active)->toBeTrue();
 
-    $this->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'new_pillar' => 'di balik LAYAR'])->assertSessionHas('success');
-    expect(ContentPillar::query()->count())->toBe(1);
+    $this->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'new_theme' => 'di balik LAYAR'])->assertSessionHas('success');
+    expect(ContentTheme::query()->count())->toBe(1);
 
-    $this->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'new_pillar' => 'X', 'pillar' => $pillar->public_id])->assertSessionHasErrors('new_pillar');
+    $this->put($uri, ['title' => 'Judul', 'planned_at' => '2026-11-12T10:00', 'new_theme' => 'X', 'theme' => $theme->public_id])->assertSessionHasErrors('new_theme');
 });

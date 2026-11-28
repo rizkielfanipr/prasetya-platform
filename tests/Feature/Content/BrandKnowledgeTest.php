@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Auth\Models\User;
+use App\Domain\Content\Actions\CreateContentItem;
 use App\Domain\Content\Actions\SaveBrandKnowledge;
 use App\Domain\Content\Actions\SaveCampaign;
 use App\Domain\Content\Actions\SaveContentRevision;
@@ -19,7 +20,9 @@ use App\Domain\Content\Models\ContentBrandKnowledgeVersion;
 use App\Domain\Content\Models\ContentBrandProfile;
 use App\Domain\Content\Models\ContentCampaign;
 use App\Domain\Content\Models\ContentFact;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
+use App\Domain\Content\Support\ContentPlan;
+use App\Http\Presenters\ContentBrandPresenter;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia;
 
@@ -214,17 +217,40 @@ it('never edits or deletes a rules version', function (): void {
         ->and(fn () => $profile->delete())->toThrow(LogicException::class);
 });
 
-it('keeps active pillar targets within 100% and names unique', function (): void {
-    $this->actingAs(admin())->post(brandUri('/pillars'), ['name' => 'Edukasi', 'target_share' => 60, 'is_active' => true])->assertSessionHas('success');
-    $this->post(brandUri('/pillars'), ['name' => 'Promo', 'target_share' => 50, 'is_active' => true])->assertSessionHas('error', 'Total target pilar aktif lebih dari 100%. Sisa yang tersedia: 40%.');
-    $this->post(brandUri('/pillars'), ['name' => 'Promo', 'target_share' => 50, 'is_active' => false])->assertSessionHas('success');
-    $this->post(brandUri('/pillars'), ['name' => 'Edukasi', 'target_share' => 10, 'is_active' => true])->assertSessionHas('error', 'Pilar "Edukasi" sudah ada.');
+it('names themes uniquely and no longer caps a share at 100% (ADR-0018)', function (): void {
+    $this->actingAs(admin())->post(brandUri('/themes'), ['name' => 'Edukasi', 'is_active' => true])->assertSessionHas('success');
+    $this->post(brandUri('/themes'), ['name' => 'Promo', 'is_active' => true])->assertSessionHas('success');
+    $this->post(brandUri('/themes'), ['name' => 'Portofolio', 'is_active' => true])->assertSessionHas('success');
+    $this->post(brandUri('/themes'), ['name' => 'Edukasi', 'is_active' => true])->assertSessionHas('error', 'Tema "Edukasi" sudah ada.');
 
-    $edukasi = ContentPillar::query()->where('name', 'Edukasi')->sole();
-    $this->put(brandUri("/pillars/{$edukasi->public_id}"), ['name' => 'Edukasi', 'description' => 'Tips', 'target_share' => 40, 'is_active' => true])->assertSessionHas('success');
+    $edukasi = ContentTheme::query()->where('name', 'Edukasi')->sole();
+    $this->put(brandUri("/themes/{$edukasi->public_id}"), ['name' => 'Edukasi', 'description' => 'Tips', 'is_active' => true])->assertSessionHas('success');
 
-    expect($edukasi->refresh()->target_share)->toBe(40)
-        ->and(AuditLog::query()->where('entity_type', 'content_brand')->pluck('action')->all())->toBe(['content.pillar_created', 'content.pillar_created', 'content.pillar_updated']);
+    expect($edukasi->refresh()->description)->toBe('Tips')
+        ->and(AuditLog::query()->where('entity_type', 'content_brand')->pluck('action')->all())->toBe(['content.theme_created', 'content.theme_created', 'content.theme_created', 'content.theme_updated']);
+});
+
+it('keeps a theme usable by the posts that already have it when it is switched off (ADR-0018)', function (): void {
+    $brand = webworks();
+    $theme = ContentTheme::query()->create(['content_brand_id' => $brand->id, 'name' => 'Edukasi']);
+    $item = app(CreateContentItem::class)($brand, new ContentPlan('SEO dasar', CarbonImmutable::parse('2026-11-10T03:00:00Z'), $theme), admin());
+
+    $this->actingAs(admin())->put(brandUri("/themes/{$theme->public_id}"), ['name' => 'Edukasi', 'is_active' => false])->assertSessionHas('success');
+
+    // The post keeps its theme and gains only a warning; nothing is rewritten or unassigned.
+    expect($item->refresh()->content_theme_id)->toBe($theme->id)
+        ->and($theme->refresh()->is_active)->toBeFalse()
+        ->and(ContentTheme::query()->count())->toBe(1);
+});
+
+it('leaves the plan options free of any target share', function (): void {
+    $theme = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
+
+    $options = ContentBrandPresenter::planOptions(webworks()->load('themes', 'campaigns'));
+
+    expect($options['themes'][0])->toMatchArray(['id' => $theme->public_id, 'name' => 'Edukasi', 'description' => null, 'isActive' => true])
+        ->and($options)->toHaveKey('themes')
+        ->and($options)->not->toHaveKey('pillars');
 });
 
 it('validates campaign periods and priorities', function (): void {
@@ -268,11 +294,11 @@ it('derives whether a campaign runs from its period in WIB, at the day boundary'
     expect($periods)->toEqual(['Lalu' => 'ended', 'Kini' => 'running', 'Nanti' => 'upcoming']);
 });
 
-it('scopes pillars, campaigns, and facts to their brand in the URL', function (): void {
+it('scopes themes, campaigns, and facts to their brand in the URL', function (): void {
     $other = ContentBrand::factory()->create();
-    $pillar = ContentPillar::query()->create(['content_brand_id' => $other->id, 'name' => 'Lain', 'target_share' => 10]);
+    $theme = ContentTheme::query()->create(['content_brand_id' => $other->id, 'name' => 'Lain']);
 
-    $this->actingAs(admin())->put(brandUri("/pillars/{$pillar->public_id}"), ['name' => 'X', 'target_share' => 10, 'is_active' => true])->assertNotFound();
+    $this->actingAs(admin())->put(brandUri("/themes/{$theme->public_id}"), ['name' => 'X', 'is_active' => true])->assertNotFound();
     $this->get('/content/brands/'.webworks()->id)->assertNotFound();
 });
 
@@ -295,7 +321,6 @@ it('imports the reviewed Prasetya Webworks brand file through the audited action
     $brand = webworks()->refresh();
     expect($brand->currentProfile?->version)->toBe(1)
         ->and($brand->currentProfile?->forbidden_terms)->toContain('termurah')
-        ->and((int) ContentPillar::query()->where('is_active', true)->sum('target_share'))->toBe(100)
         ->and(ContentFact::query()->count())->toBe(10)
         ->and(AuditLog::query()->where('entity_type', 'content_brand')->where('actor_user_id', $admin->id)->count())->toBe(1 + 4 + 10);
 

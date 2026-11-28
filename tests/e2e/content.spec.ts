@@ -94,7 +94,7 @@ test('one person takes an idea to a posted post, with AI and without opening any
     await expect(history.getByRole('list', { name: 'Riwayat audit' })).toContainText('Ditandai sudah diposting');
 });
 
-test('earlier creative details stay read-only under the brief, a pillar is added by name, and an error moves focus to its field', async ({ page }) => {
+test('earlier creative details stay read-only under the brief, a theme is added by name, and an error moves focus to its field', async ({ page }) => {
     await login(page, USERS.admin);
     await openContent(page, 'Checklist sebelum meluncurkan website');
 
@@ -103,8 +103,8 @@ test('earlier creative details stay read-only under the brief, a pillar is added
     await expect(page.getByRole('menuitem', { name: 'Detail kreatif' })).toHaveCount(0);
 
     const plan = await openDetailSurface(page, 'Ubah rencana');
-    await plan.getByLabel('Pilar').selectOption({ label: 'Pilar baru…' });
-    await plan.getByLabel('Nama pilar baru').fill('Di balik layar');
+    await plan.getByLabel('Tema').selectOption({ label: 'Tema baru…' });
+    await plan.getByLabel('Nama tema baru').fill('Di balik layar');
     await plan.getByRole('button', { name: 'Simpan rencana' }).click();
     await expect(page.getByText('Rencana konten diperbarui.')).toBeVisible();
 
@@ -181,16 +181,16 @@ test('content pages have no accessibility violations', async ({ page }) => {
     await expectNoAxeViolations(page);
 });
 
-test('the calendar moves between weeks and opens an item', async ({ page }) => {
+test('the calendar moves between months and opens an item', async ({ page }) => {
     await login(page, USERS.admin);
     await page.goto('/content/calendar');
-    const days = page.getByRole('list', { name: 'Konten minggu ini per hari' });
+    const days = page.getByRole('list', { name: 'Konten bulan ini per hari' });
     await expect(days.getByRole('link', { name: /Kenapa website lambat merugikan bisnis/ })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Minggu berikutnya' }).click();
-    await expect(page).toHaveURL(/week=/);
+    await page.getByRole('link', { name: 'Bulan berikutnya' }).click();
+    await expect(page).toHaveURL(/month=/);
     await expect(days.getByRole('link', { name: /Kenapa website lambat/ })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Minggu ini' }).click();
+    await page.getByRole('link', { name: 'Bulan ini' }).click();
     await days.getByRole('link', { name: /Kenapa website lambat merugikan bisnis/ }).click();
     await expect(page.getByTestId('publication')).toBeVisible();
 });

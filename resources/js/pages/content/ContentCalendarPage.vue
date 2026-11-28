@@ -11,26 +11,27 @@ import TablePagination from '@/components/shared/TablePagination.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import CampaignDialog from '@/features/content/brand/CampaignDialog.vue';
+import ThemeDialog from '@/features/content/brand/ThemeDialog.vue';
 import ContentComposition from '@/features/content/ContentComposition.vue';
 import ContentCreateDialog from '@/features/content/ContentCreateDialog.vue';
 import ContentFilterFields from '@/features/content/ContentFilterFields.vue';
+import ContentMonthView from '@/features/content/ContentMonthView.vue';
 import ContentNav from '@/features/content/ContentNav.vue';
 import ContentReminders from '@/features/content/ContentReminders.vue';
 import ContentStatusFilter from '@/features/content/ContentStatusFilter.vue';
 import ContentTable from '@/features/content/ContentTable.vue';
-import ContentWeekView from '@/features/content/ContentWeekView.vue';
-import { campaignPeriods, campaignPriorities, contentStatuses } from '@/lib/content';
+import { campaignPeriods, campaignPriorities, contentStatuses, themeStates } from '@/lib/content';
 import { formatDate } from '@/lib/format';
 import { routes } from '@/lib/routes';
 import type { Paginated } from '@/types/backoffice';
 import type {
-    CompositionEntry,
     ContentBrandOption,
     ContentCalendarFilters,
     ContentCampaign,
+    ContentTheme,
+    ContentMonth,
     ContentRow,
     ContentStatus,
-    ContentWeek,
     PostingReminders,
 } from '@/types/content';
 import { Link } from '@inertiajs/vue3';
@@ -47,28 +48,30 @@ import {
 import { computed, ref, watch } from 'vue';
 
 /**
- * Kalender, the Content Studio workspace (ADR-0012): a week of planned posts or every post as a list, one main status
- * filter, other filters on demand, and the posts due for posting. A planned time passing changes nothing.
+ * Kalender, the Content Studio workspace (ADR-0012): a month grid of planned posts or every post as a list, one main
+ * status filter, other filters on demand, and the posts due for posting. A planned time passing changes nothing.
  */
 const props = defineProps<{
     filters: ContentCalendarFilters;
-    week?: ContentWeek;
-    items?: ContentRow[];
-    composition?: CompositionEntry[];
+    month?: ContentMonth;
     list?: Paginated<ContentRow>;
     reminders: PostingReminders;
     brands: (ContentBrandOption & { id: string })[];
     manageCampaigns: boolean;
+    manageThemes: boolean;
 }>();
 
 const campaignOpen = ref(false);
 const campaignBrand = ref<string | null>(null);
 const editingCampaign = ref<ContentCampaign | null>(null);
+const themeOpen = ref(false);
+const themeBrand = ref<string | null>(null);
+const editingTheme = ref<ContentTheme | null>(null);
 
 const { apply, applyDebounced, loading, failed } = useUrlFilters(
     () => routes.contentCalendar,
     () => ({ ...props.filters, search: props.filters.view === 'list' ? props.filters.search : null }),
-    ['filters', 'week', 'items', 'composition', 'list', 'reminders'],
+    ['filters', 'month', 'list', 'reminders'],
 );
 
 const search = ref(props.filters.search ?? '');
@@ -79,27 +82,26 @@ watch(search, (value) => {
 /** Query for a link that keeps every filter; null values are dropped so URLs stay short. */
 const query = (changes: Record<string, string | null>) =>
     Object.fromEntries(Object.entries({ ...props.filters, ...changes }).filter(([, value]) => value !== null && value !== ''));
-const weekQuery = (week: string) => query({ week, view: null, search: null, sort: null, direction: null });
-const listQuery = computed(() => query({ view: 'list', week: null }));
+const monthQuery = (month: string) => query({ month, view: 'month', search: null, sort: null, direction: null });
+const listQuery = computed(() => query({ view: 'list', month: null }));
 const readyListHref = `${routes.contentCalendar}?view=list&status=READY&sort=planned_at&direction=asc`;
 
 const brandName = (code: string) => props.brands.find((brand) => brand.code === code)?.name ?? code;
-const pillarName = (id: string) => props.brands.flatMap((brand) => brand.pillars).find((pillar) => pillar.id === id)?.name ?? id;
+const themeName = (id: string) => props.brands.flatMap((brand) => brand.themes).find((theme) => theme.id === id)?.name ?? id;
 const campaignName = (id: string) => props.brands.flatMap((brand) => brand.campaigns).find((campaign) => campaign.id === id)?.name ?? id;
 const others = computed<ActiveFilter[]>(() =>
     [
         props.filters.view === 'list' && props.filters.search ? { key: 'search', label: `Cari: ${props.filters.search}` } : null,
         props.filters.brand ? { key: 'brand', label: `Brand: ${brandName(props.filters.brand)}` } : null,
-        props.filters.pillar ? { key: 'pillar', label: `Pilar: ${pillarName(props.filters.pillar)}` } : null,
+        props.filters.theme ? { key: 'theme', label: `Tema: ${themeName(props.filters.theme)}` } : null,
         props.filters.campaign ? { key: 'campaign', label: `Campaign: ${campaignName(props.filters.campaign)}` } : null,
         props.filters.status === 'ARCHIVED' ? { key: 'status', label: `Status: ${contentStatuses.ARCHIVED.label}` } : null,
     ].filter((filter): filter is ActiveFilter => filter !== null),
 );
 const moreOpen = ref(others.value.some((filter) => filter.key !== 'search'));
 
-const week = computed(() => props.week);
-const isCurrentWeek = computed(() => (week.value ? week.value.days.includes(week.value.today) : true));
-const range = computed(() => (week.value ? `${formatDate(`${week.value.start}T00:00:00+07:00`)} – ${formatDate(`${week.value.end}T00:00:00+07:00`)}` : ''));
+const month = computed(() => props.month);
+const isCurrentMonth = computed(() => (month.value ? month.value.today.startsWith(month.value.start.slice(0, 7)) : true));
 const navClass = `${buttonVariants({ variant: 'outline' })} h-11 min-w-11 border-input`;
 // The view switch is the same segmented control as the status filter (DESIGN.md).
 const viewClass = (active: boolean) =>
@@ -119,7 +121,7 @@ function remove(key: string): void {
 
 function clear(): void {
     search.value = '';
-    apply({ search: null, brand: null, pillar: null, campaign: null, status: props.filters.status === 'ARCHIVED' ? null : props.filters.status, page: null });
+    apply({ search: null, brand: null, theme: null, campaign: null, status: props.filters.status === 'ARCHIVED' ? null : props.filters.status, page: null });
 }
 
 function sortBy(key: string): void {
@@ -131,6 +133,12 @@ function openCampaign(brandId: string, campaign: ContentCampaign | null): void {
     campaignBrand.value = brandId;
     editingCampaign.value = campaign;
     campaignOpen.value = true;
+}
+
+function openTheme(brandId: string, theme: ContentTheme | null): void {
+    themeBrand.value = brandId;
+    editingTheme.value = theme;
+    themeOpen.value = true;
 }
 </script>
 
@@ -144,10 +152,10 @@ function openCampaign(brandId: string, campaign: ContentCampaign | null): void {
             <nav aria-label="Tampilan kalender" class="inline-flex h-11 overflow-hidden rounded-md border border-input bg-card">
                 <Link
                     :href="routes.contentCalendar"
-                    :data="weekQuery(week?.start ?? filters.week)"
-                    :class="viewClass(filters.view === 'week')"
-                    :aria-current="filters.view === 'week' ? 'page' : undefined"
-                    ><CalendarDaysIcon class="size-4 stroke-2" aria-hidden="true" />Minggu</Link
+                    :data="monthQuery(month?.start.slice(0, 7) ?? filters.month)"
+                    :class="viewClass(filters.view === 'month')"
+                    :aria-current="filters.view === 'month' ? 'page' : undefined"
+                    ><CalendarDaysIcon class="size-4 stroke-2" aria-hidden="true" />Kalender</Link
                 >
                 <Link
                     :href="routes.contentCalendar"
@@ -160,14 +168,57 @@ function openCampaign(brandId: string, campaign: ContentCampaign | null): void {
             <div class="flex flex-wrap items-center gap-2">
                 <Link
                     :href="routes.contentCalendar"
+                    :data="query({ manage_themes: manageThemes ? null : '1' })"
+                    :class="`${buttonVariants({ variant: 'outline' })} h-11 border-input`"
+                    preserve-scroll
+                    >{{ manageThemes ? 'Tutup tema' : 'Atur tema' }}</Link
+                >
+                <Link
+                    :href="routes.contentCalendar"
                     :data="query({ manage_campaigns: manageCampaigns ? null : '1' })"
                     :class="`${buttonVariants({ variant: 'outline' })} h-11 border-input`"
                     preserve-scroll
                     >{{ manageCampaigns ? 'Tutup campaign' : 'Kelola campaign' }}</Link
                 >
-                <ContentCreateDialog :brands="brands" :default-day="week ? (isCurrentWeek ? week.today : week.start) : null" />
+                <ContentCreateDialog :brands="brands" :default-day="month?.today ?? null" />
             </div>
         </div>
+
+        <PageSection
+            v-if="manageThemes"
+            title="Tema"
+            description="Pengelompokan konten per brand. Tema adalah label, bukan target: menonaktifkan satu tema tidak mengubah konten yang sudah memakainya."
+        >
+            <div class="space-y-5">
+                <section v-for="brand in brands" :key="brand.id" class="space-y-3" :aria-labelledby="`theme-brand-${brand.id}`">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h3 :id="`theme-brand-${brand.id}`" class="text-[13px] font-extrabold">{{ brand.name }}</h3>
+                        <Button class="h-11 gap-1.5" @click="openTheme(brand.id, null)">
+                            <PlusIcon class="size-3.5 stroke-2" aria-hidden="true" />Tambah tema
+                        </Button>
+                    </div>
+                    <EmptyState v-if="brand.themes.length === 0" title="Belum ada tema" description="Tambahkan tema supaya konten bisa dikelompokkan." />
+                    <ul v-else class="divide-y divide-border">
+                        <li
+                            v-for="theme in brand.themes"
+                            :key="theme.id"
+                            class="flex flex-wrap items-start justify-between gap-3 py-3"
+                            :data-testid="`theme-row-${theme.name}`"
+                        >
+                            <div class="min-w-0 space-y-1">
+                                <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
+                                    {{ theme.name }}
+                                    <StatusBadge :status="themeStates[theme.isActive ? 'active' : 'off']" />
+                                </p>
+                                <p v-if="theme.description" class="text-sm break-words text-muted-foreground">{{ theme.description }}</p>
+                            </div>
+                            <Button variant="outline" class="h-11" @click="openTheme(brand.id, theme)">Ubah</Button>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+            <ThemeDialog v-if="themeBrand" v-model:open="themeOpen" :brand-id="themeBrand" :theme="editingTheme" />
+        </PageSection>
 
         <PageSection v-if="manageCampaigns" title="Campaign" description="Program sementara dengan tujuan dan periode yang menjadi konteks jadwal konten.">
             <div class="space-y-5">
@@ -254,19 +305,19 @@ function openCampaign(brandId: string, campaign: ContentCampaign | null): void {
                 <TablePagination :meta="list.meta" :disabled="loading" @change="apply({ page: String($event) })" />
             </PageSection>
         </template>
-        <template v-else-if="week && items">
+        <template v-else-if="month">
             <div class="flex flex-wrap items-center gap-2">
-                <Link :href="routes.contentCalendar" :data="weekQuery(week.previous)" :class="navClass" aria-label="Minggu sebelumnya" preserve-scroll
+                <Link :href="routes.contentCalendar" :data="monthQuery(month.previous)" :class="navClass" aria-label="Bulan sebelumnya" preserve-scroll
                     ><ChevronLeftIcon class="size-4 stroke-2" aria-hidden="true"
                 /></Link>
-                <h2 class="min-w-52 text-center text-sm font-extrabold tabular" aria-live="polite">{{ range }}</h2>
-                <Link :href="routes.contentCalendar" :data="weekQuery(week.next)" :class="navClass" aria-label="Minggu berikutnya" preserve-scroll
+                <h2 class="min-w-52 text-center text-sm font-extrabold tabular" aria-live="polite">{{ month.label }}</h2>
+                <Link :href="routes.contentCalendar" :data="monthQuery(month.next)" :class="navClass" aria-label="Bulan berikutnya" preserve-scroll
                     ><ChevronRightIcon class="size-4 stroke-2" aria-hidden="true"
                 /></Link>
-                <Link v-if="!isCurrentWeek" :href="routes.contentCalendar" :data="weekQuery(week.today)" :class="navClass">Minggu ini</Link>
+                <Link v-if="!isCurrentMonth" :href="routes.contentCalendar" :data="monthQuery(month.today.slice(0, 7))" :class="navClass">Bulan ini</Link>
             </div>
-            <ContentComposition v-if="composition" :entries="composition" />
-            <ContentWeekView :week="week" :items="items" :loading="loading" />
+            <ContentComposition v-if="month.composition" :entries="month.composition" />
+            <ContentMonthView :month="month" :loading="loading" />
         </template>
     </AppLayout>
 </template>

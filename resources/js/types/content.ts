@@ -23,7 +23,7 @@ export interface ContentRow {
     title: string;
     status: ContentStatus;
     brand: ContentBrand;
-    pillar: NamedRef | null;
+    theme: NamedRef | null;
     campaign: NamedRef | null;
     topic: string | null;
     plannedAt: string;
@@ -111,27 +111,40 @@ export interface ContentRevision extends ContentFields {
 
 export interface ContentFilters {
     brand: string | null;
-    pillar: string | null;
+    theme: string | null;
     campaign: string | null;
     status: ContentStatus | null;
 }
 
-/** Kalender URL state: the week shown, the view, and the list's search and sort. */
+/** Kalender URL state: the month shown, the view, and the list's search and sort. */
 export interface ContentCalendarFilters extends ContentFilters {
-    week: string;
-    view: 'week' | 'list';
+    month: string;
+    view: 'month' | 'list';
     search: string | null;
     sort: 'planned_at' | 'updated_at';
     direction: 'asc' | 'desc';
 }
 
-export interface ContentWeek {
+export interface ContentMonthDay {
+    /** YYYY-MM-DD in business time. */
+    date: string;
+    day: number;
+    /** False for the leading and trailing days that fill the grid from neighbouring months. */
+    inMonth: boolean;
+    isToday: boolean;
+    items: ContentRow[];
+}
+
+export interface ContentMonth {
     start: string;
     end: string;
+    label: string;
     previous: string;
     next: string;
     today: string;
-    days: string[];
+    /** Monday-first weeks, each of seven days. */
+    weeks: ContentMonthDay[][];
+    composition: CompositionEntry[];
 }
 
 export interface ContentLimits {
@@ -143,11 +156,10 @@ export type CampaignPriority = 'HIGH' | 'NORMAL' | 'LOW';
 export type ContentFactCategory = 'GENERAL' | 'SERVICE' | 'PRICE' | 'PROCESS' | 'ADVANTAGE' | 'FAQ' | 'PROMO' | 'POLICY' | 'EVIDENCE';
 export type RuleSeverity = 'ERROR' | 'WARNING';
 
-export interface ContentPillar {
+export interface ContentTheme {
     id: string;
     name: string;
     description: string | null;
-    targetShare: number;
     isActive: boolean;
 }
 
@@ -166,7 +178,7 @@ export interface ContentCampaign {
 }
 
 export interface PlanOptions {
-    pillars: ContentPillar[];
+    themes: ContentTheme[];
     campaigns: ContentCampaign[];
 }
 
@@ -184,7 +196,7 @@ export interface CompositionEntry {
     brand: ContentBrand;
     total: number;
     unassigned: number;
-    pillars: { id: string; name: string; targetShare: number; count: number }[];
+    themes: { id: string; name: string; count: number }[];
 }
 
 export interface BrandRules {
@@ -374,13 +386,13 @@ export interface InsightGroup {
 export interface PerformanceSummary {
     window: { days: number; from: string };
     totals: { posts: number; measured: number; reach: number; avgReach: number | null; avgEngagement: number | null; saves: number };
-    byPillar: InsightGroup[];
+    byTheme: InsightGroup[];
     byCampaign: InsightGroup[];
     byTopic: InsightGroup[];
     top: {
         id: string;
         title: string;
-        pillar: string | null;
+        theme: string | null;
         topic: string | null;
         publishedAt: string | null;
         reach: number;

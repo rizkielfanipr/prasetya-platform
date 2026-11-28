@@ -59,7 +59,7 @@ const label = 'text-[11px] font-extrabold tracking-[0.07em] text-muted-foregroun
         <TransactionIssuesPanel :issues="reconciliationIssues" />
 
         <div class="detail-grid">
-            <section aria-labelledby="payments-heading" class="detail-payments border-t border-border pt-4">
+            <section aria-labelledby="payments-heading" class="detail-payments border-t border-border-strong pt-4">
                 <h2 id="payments-heading" class="text-sm font-extrabold">
                     Pembayaran <span class="font-semibold text-muted-foreground">({{ transaction.payments.length }} percobaan)</span>
                 </h2>
@@ -72,13 +72,13 @@ const label = 'text-[11px] font-extrabold tracking-[0.07em] text-muted-foregroun
                 <div v-else class="mt-2"><PaymentAttemptCard v-for="payment in transaction.payments" :key="payment.id" :payment="payment" /></div>
             </section>
 
-            <section aria-labelledby="history-heading" class="detail-history border-t border-border pt-4">
+            <section aria-labelledby="history-heading" class="detail-history border-t border-border-strong pt-4">
                 <h2 id="history-heading" class="text-sm font-extrabold">Riwayat</h2>
                 <p class="mt-0.5 text-[13px] text-muted-foreground">Status pesanan, pembayaran, webhook, catatan, dan audit, terbaru di atas.</p>
                 <div class="mt-2"><TransactionActivityTimeline :entries="activity" /></div>
             </section>
 
-            <section aria-labelledby="order-heading" class="detail-order border-t border-border pt-4">
+            <section aria-labelledby="order-heading" class="detail-order border-t border-border-strong pt-4">
                 <h2 id="order-heading" class="text-sm font-extrabold">Pesanan</h2>
                 <dl class="mt-3 grid gap-3">
                     <div v-for="item in transaction.items" :key="item.packageCode">
@@ -106,7 +106,7 @@ const label = 'text-[11px] font-extrabold tracking-[0.07em] text-muted-foregroun
                 </dl>
             </section>
 
-            <section aria-labelledby="customer-heading" class="detail-customer border-t border-border pt-4">
+            <section aria-labelledby="customer-heading" class="detail-customer border-t border-border-strong pt-4">
                 <h2 id="customer-heading" class="text-sm font-extrabold">Pelanggan</h2>
                 <dl class="mt-3 grid gap-3">
                     <div>

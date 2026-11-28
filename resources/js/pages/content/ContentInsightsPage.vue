@@ -16,7 +16,7 @@ import { computed } from 'vue';
 
 /**
  * Insight (ADR-0011, phase 8): how published posts performed, from each post's latest manual reading. For people (and
- * later the strategist) to learn from; nothing here changes rules, pillars, or prompts.
+ * later the strategist) to learn from; nothing here changes rules, themes, or prompts.
  */
 const props = defineProps<{ filters: { days: number; brand: string | null }; windows: number[]; brands: ContentBrand[]; summary: PerformanceSummary }>();
 
@@ -28,7 +28,7 @@ const { apply } = useUrlFilters(
 const windowOptions = computed(() => props.windows.map((d) => ({ value: String(d), label: `${d} hari terakhir` })));
 const brandOptions = computed(() => props.brands.map((b) => ({ value: b.code, label: b.name })));
 const tables = computed<{ key: string; title: string; rows: InsightGroup[] }[]>(() => [
-    { key: 'pillar', title: 'Per pilar', rows: props.summary.byPillar },
+    { key: 'theme', title: 'Per tema', rows: props.summary.byTheme },
     { key: 'campaign', title: 'Per campaign', rows: props.summary.byCampaign },
     { key: 'topic', title: 'Per topik (10 teratas)', rows: props.summary.byTopic },
 ]);
@@ -123,7 +123,7 @@ const t = computed(() => props.summary.totals);
                             <span class="text-sm tabular">{{ formatRate(post.engagement) }}<SeparatorDot />jangkauan {{ formatNumber(post.reach) }}</span>
                         </p>
                         <p class="text-xs text-muted-foreground">
-                            {{ [post.pillar, post.topic].filter(Boolean).join(', ') || 'Tanpa pilar' }}<SeparatorDot />{{ formatDateTime(post.publishedAt) }}
+                            {{ [post.theme, post.topic].filter(Boolean).join(', ') || 'Tanpa tema' }}<SeparatorDot />{{ formatDateTime(post.publishedAt) }}
                         </p>
                         <p v-if="post.visualDirection" class="mt-1 text-sm break-words text-muted-foreground">Visual: {{ post.visualDirection }}</p>
                     </li>

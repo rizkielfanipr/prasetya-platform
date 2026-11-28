@@ -3,7 +3,7 @@ import { login, openContent, test } from './support';
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    expect(overflow, page.url()).toBeLessThanOrEqual(0);
 }
 
 const pages = [

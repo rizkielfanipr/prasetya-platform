@@ -22,7 +22,7 @@ test('record Instagram insight for a published post and see it summarised', asyn
     await page.goto('/content/calendar');
     await page.getByRole('navigation', { name: 'Bagian Content Studio' }).getByRole('link', { name: 'Insight' }).click();
     await expect(page.getByTestId('insight-totals')).toContainText('1 dari 1');
-    await expect(page.getByTestId('insight-pillar')).toContainText('Edukasi');
+    await expect(page.getByTestId('insight-theme')).toContainText('Edukasi');
     await expect(page.getByTestId('insight-top')).toContainText('Kenapa website lambat merugikan bisnis');
     await expectNoAxeViolations(page);
 });

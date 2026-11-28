@@ -144,7 +144,7 @@ async function insertRules(): Promise<void> {
                     />
                 </template>
             </FormField>
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-strong pt-4">
                 <p class="text-xs text-muted-foreground tabular" aria-live="polite">
                     {{ formatNumber(characters) }}/50.000 karakter<template v-if="knowledge"
                         ><SeparatorDot />versi {{ knowledge.version }}<SeparatorDot />{{ knowledge.chunks }} bagian pencarian</template

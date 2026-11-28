@@ -7,7 +7,7 @@ use App\Domain\Auth\Actions\ResetUserPassword;
 use App\Domain\Auth\Models\User;
 use App\Domain\Auth\Username;
 use App\Domain\Content\Actions\AddContentFact;
-use App\Domain\Content\Actions\SavePillar;
+use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Actions\UpdateBrandProfile;
 use App\Domain\Content\Ai\CopyBudget;
 use App\Domain\Content\Ai\CopyEvaluation;
@@ -21,7 +21,7 @@ use App\Domain\Content\Migration\ContentStatusAudit;
 use App\Domain\Content\Migration\LegacyStatusMap;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentFact;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Packages\Actions\SetPackageAvailability;
 use App\Domain\Packages\Models\Package;
 use App\Domain\Payments\Actions\ExpireStaleRecords;
@@ -168,9 +168,9 @@ Artisan::command('platform:simulate-notification {invoice} {amount} {--result=00
     return 0;
 })->purpose('Send a correctly signed local callback through the real verification path');
 
-// Content Studio (ADR-0011, phase 2): apply a reviewed brand file (rules, pillars, facts) through the audited actions.
-// Re-running is safe: unchanged rules, existing pillars, and facts already in force are skipped.
-Artisan::command('content:import-brand {code} {file} {--actor= : Username recorded in the audit}', function (UpdateBrandProfile $rules, SavePillar $pillars, AddContentFact $facts): int {
+// Content Studio (ADR-0011, phase 2): apply a reviewed brand file (rules, themes, facts) through the audited actions.
+// Re-running is safe: unchanged rules, existing themes, and facts already in force are skipped.
+Artisan::command('content:import-brand {code} {file} {--actor= : Username recorded in the audit}', function (UpdateBrandProfile $rules, SaveTheme $themes, AddContentFact $facts): int {
     $brand = ContentBrand::query()->where('code', (string) $this->argument('code'))->first();
     $actor = User::query()->where('username', Username::normalize((string) $this->option('actor')))->where('is_active', true)->first();
     $data = json_decode((string) @file_get_contents(base_path((string) $this->argument('file'))), true);
@@ -186,17 +186,19 @@ Artisan::command('content:import-brand {code} {file} {--actor= : Username record
     } catch (ContentActionRefused $refused) {
         $this->line($refused->getMessage());
     }
-    foreach ((array) ($data['pillars'] ?? []) as $pillar) {
-        if (ContentPillar::query()->where('content_brand_id', $brand->id)->where('name', $pillar['name'])->exists()) {
-            $this->line("Pilar {$pillar['name']} sudah ada, dilewati.");
+    // A brand file written before ADR-0018 still carries `target_share` on each theme. The key is read and ignored:
+    // a theme is a label now, and an old file must keep importing without an edit.
+    foreach ((array) ($data['themes'] ?? $data['pillars'] ?? []) as $theme) {
+        if (ContentTheme::query()->where('content_brand_id', $brand->id)->where('name', $theme['name'])->exists()) {
+            $this->line("Tema {$theme['name']} sudah ada, dilewati.");
 
             continue;
         }
         try {
-            $pillars($brand, null, (string) $pillar['name'], $pillar['description'] ?? null, (int) $pillar['target_share'], true, $actor);
-            $this->info("Pilar {$pillar['name']} ditambahkan.");
+            $themes($brand, null, (string) $theme['name'], $theme['description'] ?? null, true, $actor);
+            $this->info("Tema {$theme['name']} ditambahkan.");
         } catch (ContentActionRefused $refused) {
-            $this->warn("Pilar {$pillar['name']}: {$refused->getMessage()}");
+            $this->warn("Tema {$theme['name']}: {$refused->getMessage()}");
         }
     }
     foreach ((array) ($data['facts'] ?? []) as $fact) {

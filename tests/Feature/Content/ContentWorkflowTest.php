@@ -10,9 +10,9 @@ use App\Domain\Content\Exceptions\ContentActionRefused;
 use App\Domain\Content\Models\ContentApproval;
 use App\Domain\Content\Models\ContentCampaign;
 use App\Domain\Content\Models\ContentItem;
-use App\Domain\Content\Models\ContentPillar;
 use App\Domain\Content\Models\ContentPublication;
 use App\Domain\Content\Models\ContentRevision;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Content\Support\IdeaPlan;
 use App\Domain\Content\Support\PostingQueue;
 use App\Support\BusinessTime;
@@ -61,7 +61,7 @@ it('creates a draft from an idea: the first line becomes the title and the whole
         ->and($item->title)->toBe('3 tanda website Anda perlu diperbarui')
         ->and($item->activeRevision?->brief)->toBe($idea)
         ->and($item->activeRevision?->caption)->toBeNull()
-        ->and($item->content_pillar_id)->toBeNull()
+        ->and($item->content_theme_id)->toBeNull()
         ->and(AuditLog::query()->where('action', 'content.created')->sole()->new_state)->toMatchArray(['from_idea' => true]);
 });
 
@@ -71,18 +71,39 @@ it('shortens a long idea into a title at a word boundary', function (): void {
         ->and(IdeaPlan::title("  Satu\tbaris   saja \n kedua"))->toBe('Satu baris saja');
 });
 
-it('picks a pillar only when exactly one active pillar is named in the idea', function (): void {
-    $edukasi = ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi', 'target_share' => 50]);
-    ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo', 'target_share' => 30]);
-    ContentPillar::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Portofolio', 'target_share' => 20, 'is_active' => false]);
+it('picks a theme only when exactly one active theme is named in the idea', function (): void {
+    $edukasi = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
+    ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo']);
+    ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Portofolio', 'is_active' => false]);
 
-    expect(IdeaPlan::pillar(webworks(), 'Konten edukasi tentang SSL')?->id)->toBe($edukasi->id)
-        ->and(IdeaPlan::pillar(webworks(), 'Edukasi dan promo akhir tahun'))->toBeNull()
-        ->and(IdeaPlan::pillar(webworks(), 'Portofolio toko roti'))->toBeNull()
-        ->and(IdeaPlan::pillar(webworks(), 'Promosi website'))->toBeNull();
+    expect(IdeaPlan::theme(webworks(), 'Konten edukasi tentang SSL')?->id)->toBe($edukasi->id)
+        ->and(IdeaPlan::theme(webworks(), 'Edukasi dan promo akhir tahun'))->toBeNull()
+        ->and(IdeaPlan::theme(webworks(), 'Portofolio toko roti'))->toBeNull()
+        ->and(IdeaPlan::theme(webworks(), 'Promosi website'))->toBeNull();
 
     $this->actingAs(admin())->post('/content/items', ['brand' => 'WEBWORKS', 'idea' => 'Edukasi: apa itu SSL', 'planned_at' => '2026-11-10T10:00']);
-    expect(ContentItem::query()->sole()->content_pillar_id)->toBe($edukasi->id);
+    expect(ContentItem::query()->sole()->content_theme_id)->toBe($edukasi->id);
+});
+
+it('lets an explicitly chosen theme win over the one guessed from the idea', function (): void {
+    $edukasi = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Edukasi']);
+    $promo = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Promo']);
+    $off = ContentTheme::query()->create(['content_brand_id' => webworks()->id, 'name' => 'Portofolio', 'is_active' => false]);
+
+    // The idea names Edukasi, but the form chose Promo: a person's choice beats the guess.
+    $this->actingAs(admin())->post('/content/items', ['brand' => 'WEBWORKS', 'idea' => 'Edukasi: apa itu SSL', 'planned_at' => '2026-11-10T10:00', 'theme' => $promo->public_id])
+        ->assertSessionHas('success');
+    expect(ContentItem::query()->sole()->content_theme_id)->toBe($promo->id);
+
+    // A theme switched off is not offered for a new post, and is refused if sent anyway.
+    $this->post('/content/items', ['brand' => 'WEBWORKS', 'idea' => 'Portofolio toko roti', 'planned_at' => '2026-11-10T10:00', 'theme' => $off->public_id])
+        ->assertSessionHas('error', 'Tema "Portofolio" sudah tidak aktif.');
+
+    // No theme sent, and the idea names exactly one: the server fills it in.
+    $this->post('/content/items', ['brand' => 'WEBWORKS', 'idea' => 'Edukasi: apa itu SSL', 'planned_at' => '2026-11-11T10:00']);
+    expect(ContentItem::query()->orderByDesc('id')->first()->content_theme_id)->toBe($edukasi->id);
+
+    expect(ContentItem::query()->count())->toBe(2);
 });
 
 it('takes an optional campaign of the brand when creating from an idea', function (): void {

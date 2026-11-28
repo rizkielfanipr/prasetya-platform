@@ -12,7 +12,7 @@ use App\Domain\Content\Models\ContentRevision;
 use App\Support\BusinessTime;
 
 /**
- * Checks a revision against its brand's current rules, its Brand Knowledge, pillar, campaign, and topic spacing. Pure
+ * Checks a revision against its brand's current rules, its Brand Knowledge, theme, campaign, and topic spacing. Pure
  * rules over stored data: no AI, no network, and the same input always gives the same findings (ADR-0011, phase 2).
  *
  * Errors block submission for review. Warnings are shown to the writer and the reviewer, who decide.
@@ -25,7 +25,7 @@ final class ContentRuleValidator
     /** @return list<RuleFinding> */
     public function check(ContentItem $item, ContentRevision $revision): array
     {
-        $item->loadMissing(['brand.currentProfile', 'pillar', 'campaign']);
+        $item->loadMissing(['brand.currentProfile', 'theme', 'campaign']);
         $profile = $item->brand->currentProfile;
         $findings = [];
 
@@ -156,8 +156,8 @@ final class ContentRuleValidator
     private function plan(ContentItem $item): array
     {
         $findings = [];
-        if ($item->pillar !== null && ! $item->pillar->is_active) {
-            $findings[] = $this->warning('inactive_pillar', "Pilar \"{$item->pillar->name}\" sudah tidak aktif.");
+        if ($item->theme !== null && ! $item->theme->is_active) {
+            $findings[] = $this->warning('inactive_theme', "Tema \"{$item->theme->name}\" sudah tidak aktif.");
         }
         $campaign = $item->campaign;
         if ($campaign !== null) {

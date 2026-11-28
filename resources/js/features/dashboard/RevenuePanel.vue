@@ -39,7 +39,7 @@ function retry(): void {
 </script>
 
 <template>
-    <section aria-labelledby="revenue-heading" class="min-w-0 border-t border-border pt-4">
+    <section aria-labelledby="revenue-heading" class="min-w-0 border-t border-border-strong pt-4">
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="revenue-heading" class="text-sm font-extrabold">Pendapatan Harian</h2>
             <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">

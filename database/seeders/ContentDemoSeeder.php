@@ -11,7 +11,7 @@ use App\Domain\Content\Actions\CreateContentItem;
 use App\Domain\Content\Actions\MarkContentPublished;
 use App\Domain\Content\Actions\MarkContentReady;
 use App\Domain\Content\Actions\SaveContentRevision;
-use App\Domain\Content\Actions\SavePillar;
+use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Actions\UpdateBrandProfile;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentItem;
@@ -40,7 +40,7 @@ class ContentDemoSeeder extends Seeder
             return;
         }
 
-        // Illustrative rules for local and e2e only. Production gets no rules, pillars, or facts until the owner
+        // Illustrative rules for local and e2e only. Production gets no rules, themes, or facts until the owner
         // enters approved ones (ADR-0011, phase 2).
         app(UpdateBrandProfile::class)($brand, [
             'audience' => 'Pemilik UMKM yang baru mulai berjualan online. (Data contoh)',
@@ -58,9 +58,9 @@ class ContentDemoSeeder extends Seeder
             'hashtag_max' => 10,
             'topic_repeat_days' => 14,
         ], 'Data contoh untuk lokal dan e2e', $writer);
-        $pillars = [];
-        foreach ([['Edukasi', 50], ['Portofolio', 30], ['Promo', 20]] as [$name, $share]) {
-            $pillars[$name] = app(SavePillar::class)($brand, null, $name, 'Data contoh', $share, true, $writer);
+        $themes = [];
+        foreach (['Edukasi', 'Portofolio', 'Promo'] as $name) {
+            $themes[$name] = app(SaveTheme::class)($brand, null, $name, 'Data contoh', true, $writer);
         }
         app(AddContentFact::class)($brand, null, 'Contoh fakta: konsultasi awal gratis lewat DM.', 'Data contoh', null, $writer);
 
@@ -75,8 +75,8 @@ class ContentDemoSeeder extends Seeder
             ['Promo lama yang dibatalkan', 6, 'archived', null, null],
         ];
 
-        foreach ($posts as [$title, $day, $state, $colour, $pillar]) {
-            $item = app(CreateContentItem::class)($brand, new ContentPlan($title, $monday->addDays($day)->utc(), $pillar === null ? null : $pillars[$pillar]), $writer);
+        foreach ($posts as [$title, $day, $state, $colour, $theme]) {
+            $item = app(CreateContentItem::class)($brand, new ContentPlan($title, $monday->addDays($day)->utc(), $theme === null ? null : $themes[$theme]), $writer);
             if ($state === 'empty') {
                 continue;
             }

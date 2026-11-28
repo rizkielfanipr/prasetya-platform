@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\Content\Support;
 
 use App\Domain\Content\Models\ContentBrand;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
 
 /**
  * Deterministic help for creating an item from one idea (ADR-0012, phase 3): a working title and, only when it is
- * unambiguous, a pillar. No AI is involved, so creating a draft never waits on or fails because of a provider.
+ * unambiguous, a theme. No AI is involved, so creating a draft never waits on or fails because of a provider.
  */
 final class IdeaPlan
 {
@@ -31,11 +31,11 @@ final class IdeaPlan
         return rtrim($cut, ' ,.;:-').'…';
     }
 
-    /** The one active pillar of the brand whose name appears in the idea as whole words; null when none or several do. */
-    public static function pillar(ContentBrand $brand, string $idea): ?ContentPillar
+    /** The one active theme of the brand whose name appears in the idea as whole words; null when none or several do. */
+    public static function theme(ContentBrand $brand, string $idea): ?ContentTheme
     {
-        $matches = $brand->pillars()->where('is_active', true)->get()->filter(
-            static fn (ContentPillar $pillar): bool => (bool) preg_match('/(?<![\p{L}\p{N}])'.preg_quote(mb_strtolower($pillar->name), '/').'(?![\p{L}\p{N}])/u', mb_strtolower($idea)),
+        $matches = $brand->themes()->where('is_active', true)->get()->filter(
+            static fn (ContentTheme $theme): bool => (bool) preg_match('/(?<![\p{L}\p{N}])'.preg_quote(mb_strtolower($theme->name), '/').'(?![\p{L}\p{N}])/u', mb_strtolower($idea)),
         );
 
         return $matches->count() === 1 ? $matches->first() : null;

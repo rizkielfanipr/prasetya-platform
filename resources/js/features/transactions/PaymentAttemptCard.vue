@@ -13,7 +13,7 @@ defineProps<{ payment: PaymentAttempt }>();
 </script>
 
 <template>
-    <article :aria-labelledby="`attempt-${payment.id}`" class="border-t border-border py-4 first:border-t-0 first:pt-1">
+    <article :aria-labelledby="`attempt-${payment.id}`" class="border-t border-border-strong py-4 first:border-t-0 first:pt-1">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <h3 :id="`attempt-${payment.id}`" class="text-[13px] font-extrabold">Percobaan {{ payment.attempt }}</h3>

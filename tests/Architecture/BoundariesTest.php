@@ -34,7 +34,7 @@ arch('the Hermes surface cannot reach status or brand-write actions')
         'App\Domain\Content\Actions\UpdateBrandProfile',
         'App\Domain\Content\Actions\SaveBrandKnowledge',
         'App\Domain\Content\Actions\SaveCampaign',
-        'App\Domain\Content\Actions\SavePillar',
+        'App\Domain\Content\Actions\SaveTheme',
         'App\Domain\Content\Actions\AddContentFact',
         'App\Domain\Content\Actions\RetireContentFact',
         'App\Domain\Content\Actions\SelectCopyModel',

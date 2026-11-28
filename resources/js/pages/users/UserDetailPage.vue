@@ -50,7 +50,7 @@ defineProps<{ user: UserRow; activity: AuditEntry[] }>();
             </dl>
         </section>
 
-        <section aria-labelledby="activity-heading" class="border-t border-border pt-4">
+        <section aria-labelledby="activity-heading" class="border-t border-border-strong pt-4">
             <h2 id="activity-heading" class="text-[14px] font-extrabold">Aktivitas</h2>
             <p class="mt-1 text-[13px] text-muted-foreground">Perubahan akun ini, masuk, dan keluar, terbaru di atas (maksimal 100 catatan).</p>
             <div class="mt-4"><AuditTimeline :entries="activity" /></div>

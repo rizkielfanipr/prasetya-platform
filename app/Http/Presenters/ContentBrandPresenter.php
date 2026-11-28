@@ -9,7 +9,7 @@ use App\Domain\Content\Models\ContentBrandKnowledgeVersion;
 use App\Domain\Content\Models\ContentBrandProfile;
 use App\Domain\Content\Models\ContentCampaign;
 use App\Domain\Content\Models\ContentFact;
-use App\Domain\Content\Models\ContentPillar;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Content\Support\RuleFinding;
 use App\Support\BusinessTime;
 
@@ -67,9 +67,9 @@ final class ContentBrandPresenter
     }
 
     /** @return array<string, mixed> */
-    public static function pillar(ContentPillar $pillar): array
+    public static function theme(ContentTheme $theme): array
     {
-        return ['id' => $pillar->public_id, 'name' => $pillar->name, 'description' => $pillar->description, 'targetShare' => $pillar->target_share, 'isActive' => $pillar->is_active];
+        return ['id' => $theme->public_id, 'name' => $theme->name, 'description' => $theme->description, 'isActive' => $theme->is_active];
     }
 
     /** @return array<string, mixed> */
@@ -111,14 +111,14 @@ final class ContentBrandPresenter
     }
 
     /**
-     * Pillars and campaigns an item of this brand can be planned with. Needs pillars and campaigns loaded.
+     * Themes and campaigns an item of this brand can be planned with. Needs themes and campaigns loaded.
      *
-     * @return array{pillars: list<array<string, mixed>>, campaigns: list<array<string, mixed>>}
+     * @return array{themes: list<array<string, mixed>>, campaigns: list<array<string, mixed>>}
      */
     public static function planOptions(ContentBrand $brand): array
     {
         return [
-            'pillars' => $brand->pillars->map(self::pillar(...))->values()->all(),
+            'themes' => $brand->themes->map(self::theme(...))->values()->all(),
             'campaigns' => $brand->campaigns->map(self::campaign(...))->values()->all(),
         ];
     }

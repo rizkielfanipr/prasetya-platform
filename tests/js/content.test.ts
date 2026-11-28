@@ -1,10 +1,10 @@
+import ContentMonthView from '@/features/content/ContentMonthView.vue';
 import ContentReminders from '@/features/content/ContentReminders.vue';
 import ContentRevisionHistory from '@/features/content/ContentRevisionHistory.vue';
 import ContentStatusFilter from '@/features/content/ContentStatusFilter.vue';
-import ContentWeekView from '@/features/content/ContentWeekView.vue';
 import CopyButton from '@/features/content/CopyButton.vue';
 import { contentStatuses, formatWeekday, hashtagCount, revisionChanges, toLocalInput } from '@/lib/content';
-import type { ContentRevision, ContentRow, ContentWeek } from '@/types/content';
+import type { ContentMonth, ContentRevision, ContentRow } from '@/types/content';
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -47,7 +47,7 @@ const row = (overrides: Partial<ContentRow> = {}): ContentRow => ({
     title: 'Kenapa website lambat',
     status: 'DRAFT',
     brand: { code: 'WEBWORKS', name: 'Prasetya Webworks' },
-    pillar: null,
+    theme: null,
     campaign: null,
     topic: null,
     plannedAt: '2026-11-09T03:00:00Z',
@@ -92,23 +92,63 @@ describe('content helpers', () => {
     });
 });
 
-describe('ContentWeekView', () => {
-    const week: ContentWeek = {
-        start: '2026-11-09',
-        end: '2026-11-15',
-        previous: '2026-11-02',
-        next: '2026-11-16',
+describe('ContentMonthView', () => {
+    type MonthDay = ContentMonth['weeks'][number][number];
+    const day = (date: string, overrides: Partial<MonthDay> = {}): MonthDay => ({
+        date,
+        day: Number(date.slice(8, 10)),
+        inMonth: true,
+        isToday: false,
+        items: [],
+        ...overrides,
+    });
+
+    const month: ContentMonth = {
+        start: '2026-11-01',
+        end: '2026-11-30',
+        label: 'November 2026',
+        previous: '2026-10',
+        next: '2026-12',
         today: '2026-11-10',
-        days: ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'],
+        weeks: [
+            [
+                day('2026-10-26', { inMonth: false }),
+                day('2026-10-27', { inMonth: false }),
+                day('2026-10-28', { inMonth: false }),
+                day('2026-10-29', { inMonth: false }),
+                day('2026-10-30', { inMonth: false }),
+                day('2026-10-31', { inMonth: false }),
+                day('2026-11-01'),
+            ],
+            [day('2026-11-02'), day('2026-11-03'), day('2026-11-04'), day('2026-11-05'), day('2026-11-06'), day('2026-11-07'), day('2026-11-08')],
+            [
+                day('2026-11-09', { items: [row()] }),
+                day('2026-11-10', { isToday: true }),
+                day('2026-11-11'),
+                day('2026-11-12'),
+                day('2026-11-13'),
+                day('2026-11-14'),
+                day('2026-11-15', { items: [row({ id: 'x', title: 'Hari Minggu', plannedDay: '2026-11-15', status: 'READY' })] }),
+            ],
+            [day('2026-11-16'), day('2026-11-17'), day('2026-11-18'), day('2026-11-19'), day('2026-11-20'), day('2026-11-21'), day('2026-11-22')],
+            [day('2026-11-23'), day('2026-11-24'), day('2026-11-25'), day('2026-11-26'), day('2026-11-27'), day('2026-11-28'), day('2026-11-29')],
+            [
+                day('2026-11-30'),
+                day('2026-12-01', { inMonth: false }),
+                day('2026-12-02', { inMonth: false }),
+                day('2026-12-03', { inMonth: false }),
+                day('2026-12-04', { inMonth: false }),
+                day('2026-12-05', { inMonth: false }),
+                day('2026-12-06', { inMonth: false }),
+            ],
+        ],
+        composition: [],
     };
 
     it('puts each item under its business day and marks today', () => {
-        const wrapper = mount(ContentWeekView, {
-            props: { week, items: [row(), row({ id: 'x', title: 'Hari Minggu', plannedDay: '2026-11-15', status: 'READY' })] },
-            global: { stubs },
-        });
+        const wrapper = mount(ContentMonthView, { props: { month }, global: { stubs } });
 
-        expect(wrapper.findAll('[data-day]')).toHaveLength(7);
+        expect(wrapper.findAll('[data-day]')).toHaveLength(42);
         expect(wrapper.get('[data-day="2026-11-09"]').text()).toContain('Kenapa website lambat');
         expect(wrapper.get('[data-day="2026-11-15"]').text()).toContain('Hari Minggu');
         expect(wrapper.get('[data-day="2026-11-15"]').text()).toContain('Ready');

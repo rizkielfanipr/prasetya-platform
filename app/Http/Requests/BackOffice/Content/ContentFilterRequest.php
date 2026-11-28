@@ -26,11 +26,11 @@ final class ContentFilterRequest extends FormRequest
     {
         return [
             'brand' => ['nullable', 'string', 'max:32'],
-            'pillar' => ['nullable', 'string', 'size:26'],
+            'theme' => ['nullable', 'string', 'size:26'],
             'campaign' => ['nullable', 'string', 'size:26'],
             'status' => ['nullable', Rule::enum(ContentStatus::class)],
-            'view' => ['nullable', Rule::in(['week', 'list'])],
-            'week' => ['nullable', 'date_format:Y-m-d'],
+            'view' => ['nullable', Rule::in(['month', 'list'])],
+            'month' => ['nullable', 'date_format:Y-m'],
             'search' => ['nullable', 'string', 'max:100'],
             'sort' => ['nullable', Rule::in(['planned_at', 'updated_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
