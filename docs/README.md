@@ -24,7 +24,7 @@ This directory is the engineering source of truth for Prasetya Platform. Product
 | [`content-studio-ai-implementation-prompt.md`](content-studio-ai-implementation-prompt.md) | Prompt coding-agent bertahap untuk Content Studio manual, OpenAI, research tools, Hermes/Docker, approval, dan posting manual | Reference |
 | [`content-studio-themes-prd.md`](content-studio-themes-prd.md) | Rename Pilar menjadi Tema, hapus target persentase, dan dialog Atur tema | Draft, menunggu persetujuan owner (ADR-0018) |
 | [`hermes-phase-1-plan.md`](hermes-phase-1-plan.md) | Hermes internal tool API phase 1: service tokens, flag, and the two read tools | Implemented (ADR-0019) |
-| [`hermes-phase-2-plan.md`](hermes-phase-2-plan.md) | Hermes phase 2: agent runs and the remaining read tools | Accepted, in progress |
+| [`hermes-phase-2-plan.md`](hermes-phase-2-plan.md) | Hermes phase 2: agent runs and the remaining read tools | Implemented (ADR-0019) |
 | [`decisions/`](decisions/) | Architecture Decision Records (ADRs) for consequential technical choices | Active |
 | [`assets/`](assets/) | Approved visual references used by design documentation | Reference |
 | [`api/README.md`](api/README.md), [`api/openapi.yaml`](api/openapi.yaml) | Public REST API conventions and contract | Active |

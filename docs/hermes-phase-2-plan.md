@@ -1,7 +1,9 @@
 # Hermes integration — Phase 2 implementation plan
 
-- Status: Accepted. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28; ADR-0019 is amended to match.
+- Status: Implemented. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28; ADR-0019 is amended to match.
 - Date: 2026-11-28
+
+> **As built** (differs from the plan below): facts are capped at 100 with a `truncated` flag, because silently dropping an approved fact could make Hermes miss one. A fourth run error, `RUN_ALREADY_OPEN` (409), covers a second open run per token. An idempotent replay of a start returns the original 201 with `meta.idempotentReplay: true`, like orders. The phase 1 tools now also accept `agent_run_id`, and they take a resolved brand from `AgentRunGuard`, so the two phase 1 controllers merged into one `HermesToolController`. The architecture rule forbids the whole `App\Domain\Content\Actions` namespace plus the operator-only Hermes actions. `get_recent_content` covers posts planned since `days` ago, including the ones planned later, and `get_content_performance` keeps the Insight page's camelCase keys. The campaign period rule moved into `ContentCampaign::period()`, which the presenter now uses too.
 - Depends on: [ADR-0019](decisions/0019-hermes-internal-tool-api.md), [phase 1](hermes-phase-1-plan.md) (merged in #11)
 - Related: [`content-studio-ai-planning-plan.md`](content-studio-ai-planning-plan.md) (Fase 5), [`runbooks/content-studio-hermes.md`](runbooks/content-studio-hermes.md)
 

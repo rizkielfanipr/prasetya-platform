@@ -7,8 +7,8 @@ use App\Http\Controllers\Api\V1\DuitkuWebhookController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PackageController;
-use App\Http\Controllers\Internal\Content\BrandProfileController;
-use App\Http\Controllers\Internal\Content\ContentRulesController;
+use App\Http\Controllers\Internal\Content\AgentRunController;
+use App\Http\Controllers\Internal\Content\HermesToolController;
 use App\Http\Middleware\AuthenticateHermes;
 use App\Http\Middleware\EnforceApiOrigin;
 use Illuminate\Support\Facades\Route;
@@ -31,7 +31,20 @@ Route::prefix('v1')->group(function (): void {
 });
 
 // Hermes internal tools (ADR-0019). 404 unless CONTENT_HERMES_ENABLED; production blocks /api/internal/* at the web server.
-Route::middleware(['throttle:hermes', AuthenticateHermes::class.':content:read'])->prefix('internal/content/tools')->group(function (): void {
-    Route::post('get_brand_profile', BrandProfileController::class)->name('internal.content.get_brand_profile');
-    Route::post('get_content_rules', ContentRulesController::class)->name('internal.content.get_content_rules');
+Route::middleware(['throttle:hermes', AuthenticateHermes::class.':content:read'])->prefix('internal/content')->name('internal.content.')->group(function (): void {
+    Route::post('agent-runs', [AgentRunController::class, 'start'])->name('agent_runs.start');
+    Route::post('tools/complete_agent_run', [AgentRunController::class, 'complete'])->name('complete_agent_run');
+
+    foreach ([
+        'get_brand_profile' => 'brandProfile',
+        'get_content_rules' => 'contentRules',
+        'get_active_campaigns' => 'activeCampaigns',
+        'get_approved_product_facts' => 'productFacts',
+        'get_recent_content' => 'recentContent',
+        'get_content_performance' => 'contentPerformance',
+        'find_similar_topics' => 'similarTopics',
+        'get_weekly_planning_constraints' => 'weeklyPlanningConstraints',
+    ] as $tool => $method) {
+        Route::post("tools/{$tool}", [HermesToolController::class, $method])->name($tool);
+    }
 });

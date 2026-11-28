@@ -24,21 +24,15 @@ arch('content studio never touches orders, payments, packages, or gateways (ADR-
     ->not->toUse(['App\Domain\Orders', 'App\Domain\Payments', 'App\Domain\Packages', 'App\Domain\Customers', 'Illuminate\Support\Facades\Http']);
 
 // ADR-0019 section 6: Hermes can never approve, publish, archive, or change brand knowledge, campaigns, facts, or themes.
-arch('the Hermes surface cannot reach status or brand-write actions')
-    ->expect(['App\Http\Controllers\Internal', 'App\Domain\Content\Hermes\Tools'])
+// Phase 2 writes only its own run, so the whole content-write namespace is off limits; phase 3 narrows this to an
+// explicit list when draft writes arrive. Minting, revoking, and cancelling stay operator-only (CLI).
+arch('the Hermes surface cannot reach content writes or operator-only actions')
+    ->expect(['App\Http\Controllers\Internal', 'App\Domain\Content\Hermes\Tools', 'App\Domain\Content\Hermes\Support'])
     ->not->toUse([
-        'App\Domain\Content\Actions\MarkContentReady',
-        'App\Domain\Content\Actions\MarkContentPublished',
-        'App\Domain\Content\Actions\ArchiveContent',
-        'App\Domain\Content\Actions\ReturnContentToDraft',
-        'App\Domain\Content\Actions\UpdateBrandProfile',
-        'App\Domain\Content\Actions\SaveBrandKnowledge',
-        'App\Domain\Content\Actions\SaveCampaign',
-        'App\Domain\Content\Actions\SaveTheme',
-        'App\Domain\Content\Actions\AddContentFact',
-        'App\Domain\Content\Actions\RetireContentFact',
-        'App\Domain\Content\Actions\SelectCopyModel',
-        'App\Domain\Content\Hermes\Actions',
+        'App\Domain\Content\Actions',
+        'App\Domain\Content\Hermes\Actions\IssueHermesToken',
+        'App\Domain\Content\Hermes\Actions\RevokeHermesToken',
+        'App\Domain\Content\Hermes\Actions\CancelAgentRun',
         'App\Domain\Orders',
         'App\Domain\Payments',
     ]);
