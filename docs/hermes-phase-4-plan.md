@@ -1,6 +1,6 @@
 # Hermes integration — Phase 4 plan: local runtime and shadow-mode pilot
 
-- Status: Repo pieces implemented (step 2); installs and the spike are next, each with the owner's yes. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28, including approval in principle for the spike installs, which are confirmed again just before each one runs. ADR-0019 §1 and §7 are amended to match.
+- Status: Repo pieces (step 2), installs (step 3), and the spike (step 4) are done. Next: the owner creates the keys and runs setup (step 5), then the pilot.
 - Date: 2026-11-28
 
 > **Step 2 as built** (differs from the plan below):
@@ -11,6 +11,12 @@
 > - The proxy is Squid (`ubuntu/squid`, to verify), with caching off and query strings stripped from its log.
 > - A Pest contract test keeps the adapter's tool paths equal to the `api/internal/content/*` routes, and its `Idempotency-Key` set equal to the routes that require one.
 > - The pilot runs with `compose run --rm hermes chat`, never as a gateway, so no port is published.
+>
+> **Spike as found** (2026-11-28, v0.23.5; details in the runbook):
+>
+> - The image must boot as root under s6-overlay, so `cap_drop: [ALL]` gets back exactly `CHOWN, SETUID, SETGID, FOWNER, KILL`, with `HERMES_UID`/`HERMES_GID` mapping its user to the Mac user.
+> - Many toolsets are on by default, including `terminal`, `file`, `code_execution`, `browser`, and `computer_use`. The config now disables all but `web`, `skills`, `todo`, and `clarify`.
+> - The adapter, the egress allowlist, the route to Laravel bound to `127.0.0.1`, and the skill all work as planned.
 - Depends on: [ADR-0019](decisions/0019-hermes-internal-tool-api.md) (phases 1–3b in #11, #13, #14, #15), [`runbooks/content-studio-hermes.md`](runbooks/content-studio-hermes.md)
 - Related: [`content-studio-ai-planning-plan.md`](content-studio-ai-planning-plan.md) (Standar runtime Hermes, Fase 5), [`content-studio-ai-implementation-prompt.md`](content-studio-ai-implementation-prompt.md) §13
 

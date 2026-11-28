@@ -27,13 +27,20 @@ services:
       https_proxy: http://egress:3128
       NO_PROXY: ""
       no_proxy: ""
+      # The image starts as root, remaps its `hermes` user to these ids, chowns /opt/data, then drops to that user
+      # (s6-setuidgid). Set them to your Mac user in deploy/hermes/.env (`id -u`, `id -g`) so ~/.hermes stays yours.
+      HERMES_UID: ${HERMES_UID:?Set HERMES_UID in deploy/hermes/.env (id -u)}
+      HERMES_GID: ${HERMES_GID:?Set HERMES_GID in deploy/hermes/.env (id -g)}
     # The internal network has no route out: the proxy is the only exit.
     networks: [internal]
     depends_on: [egress]
     security_opt: ["no-new-privileges:true"]
-    # Verify in the spike: if the image's entrypoint switches user itself, add back only what it needs (CHOWN, SETUID, SETGID).
+    # Spike 2026-11-28 (v0.23.5): s6-overlay boots as root, so it needs exactly these five, no more. Without FOWNER a
+    # cont-init chmod fails; without KILL the container hangs on stop (root cannot signal the hermes-owned services).
     cap_drop: [ALL]
-    mem_limit: 4g
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER, KILL]
+    # Docker Desktop's VM has about 3.8 GB on this Mac; a 4 GB limit would never bind.
+    mem_limit: 3g
     cpus: 2.0
     pids_limit: 512
     logging:
@@ -47,9 +54,8 @@ services:
       - ./egress/allowlist.txt:/etc/squid/allowlist.txt:ro
     networks: [internal, outside]
     security_opt: ["no-new-privileges:true"]
+    # The ubuntu/squid rock already runs non-root (UID 584792, via pebble), so it gets no capability back.
     cap_drop: [ALL]
-    # Squid drops to its own user at start (verify in the spike).
-    cap_add: [SETUID, SETGID]
     mem_limit: 256m
     cpus: 0.5
     logging:
