@@ -55,6 +55,8 @@ jobs:
         run: php artisan migrate:fresh --seed --force --no-interaction
       - name: Backend tests
         run: vendor/bin/pest
+      - name: Hermes MCP adapter tests
+        run: python3 -I -m unittest discover -s deploy/hermes/bridge -v
       - name: Production configuration
         env:
           APP_ENV: production

@@ -1,0 +1,7 @@
+# The only HTTPS destinations Hermes may reach (ADR-0019 §7). One domain per line; a leading dot also allows subdomains.
+# Research provider (ADR-0019 §4a):
+api.tavily.com
+# Model provider: keep exactly the one chosen in `hermes setup`, remove the rest.
+# api.openai.com
+# openrouter.ai
+# api.deepseek.com
