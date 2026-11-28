@@ -17,7 +17,7 @@ import { type Component, computed } from 'vue';
 const props = defineProps<{ item: ContentItem; actions: ContentActions }>();
 const emit = defineEmits<{ open: [surface: DetailSurface] }>();
 
-const calendarHref = computed(() => `${routes.contentCalendar}?week=${props.item.plannedDay}`);
+const calendarHref = computed(() => `${routes.contentCalendar}?month=${props.item.plannedDay.slice(0, 7)}`);
 const due = computed(() => dueLabel(props.item.dueState, props.item.daysLate ?? 0));
 
 interface Entry {

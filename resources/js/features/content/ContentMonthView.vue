@@ -26,7 +26,8 @@ const weekdays = computed(() => props.month.weeks[0]?.map((day) => formatWeekday
 </script>
 
 <template>
-    <div class="overflow-x-auto">
+    <!-- relative: keeps the grid's absolutely positioned sr-only text inside the scroller, not widening the page. -->
+    <div class="relative overflow-x-auto">
         <div class="min-w-[46rem]" :aria-busy="loading" :class="{ 'opacity-60': loading }">
             <div class="grid grid-cols-7 gap-x-3 pb-2">
                 <div
@@ -39,10 +40,17 @@ const weekdays = computed(() => props.month.weeks[0]?.map((day) => formatWeekday
             </div>
             <ol class="grid grid-cols-7 items-start gap-x-3 gap-y-4" aria-label="Konten bulan ini per hari">
                 <template v-for="(week, w) in month.weeks" :key="w">
-                    <li v-for="day in week" :key="day.date" class="flex min-w-0 flex-col" :data-day="day.date" :class="{ 'opacity-50': !day.inMonth }">
+                    <li v-for="day in week" :key="day.date" class="flex min-w-0 flex-col" :data-day="day.date">
+                        <!-- Muted by colour and an untinted band, never opacity: faded text fails AA contrast. -->
                         <h3
                             class="flex h-10 items-center justify-between gap-2 rounded-[10px] px-3 text-[11px] font-extrabold tracking-[0.07em] uppercase"
-                            :class="day.isToday ? 'border-t-[3px] border-primary bg-tint-100 text-foreground' : 'bg-tint-100 text-sidebar-foreground'"
+                            :class="
+                                day.isToday
+                                    ? 'border-t-[3px] border-primary bg-tint-100 text-foreground'
+                                    : day.inMonth
+                                      ? 'bg-tint-100 text-sidebar-foreground'
+                                      : 'border border-border text-muted-foreground'
+                            "
                         >
                             <span class="truncate">{{ formatWeekday(day.date, true) }}</span>
                             <span v-if="day.isToday" class="tracking-normal whitespace-nowrap normal-case">Hari ini</span>

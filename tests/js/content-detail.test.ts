@@ -170,13 +170,13 @@ describe('ContentDetailHeader', () => {
         return { wrapper, entries: [...document.body.querySelectorAll('[role="menuitem"]')].map((entry) => entry.textContent.trim()) };
     };
 
-    it('links back to the item week and states the status and lateness in words', () => {
+    it('links back to the item month and states the status and lateness in words', () => {
         const wrapper = mount(ContentDetailHeader, {
             props: { item: item('READY', { dueState: 'overdue', daysLate: 2 }), actions: allowed, editing: false },
             global: { stubs },
         });
 
-        expect(wrapper.get('a').attributes('href')).toBe('/content/calendar?week=2026-11-09');
+        expect(wrapper.get('a').attributes('href')).toBe('/content/calendar?month=2026-11');
         expect(wrapper.get('a').text()).toBe('Kembali ke Kalender');
         expect(wrapper.get('[data-testid="detail-status"]').text()).toContain('Ready');
         expect(wrapper.get('[data-testid="detail-due"]').text()).toBe('Terlambat 2 hari');
