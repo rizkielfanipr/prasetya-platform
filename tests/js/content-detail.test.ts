@@ -38,6 +38,7 @@ const revision = (overrides: Partial<ContentRevision> = {}): ContentRevision => 
     submittedAt: null,
     brandRulesVersion: null,
     generatedBy: null,
+    writtenByHermes: false,
     createdAt: '2026-11-07T02:00:00Z',
     updatedAt: '2026-11-07T03:00:00Z',
     asset: {
@@ -112,6 +113,7 @@ describe('ContentDetailPage', () => {
             limits: editable ? limits : null,
             findings: editable ? [] : null,
             brandRulesVersion: editable ? 1 : null,
+            hermesDraft: false,
             planOptions: editable ? { themes: [], campaigns: [] } : null,
             ai: status === 'DRAFT' ? { unavailableReason: null, current: null } : null,
             postedRevision: status === 'PUBLISHED' ? revision() : null,

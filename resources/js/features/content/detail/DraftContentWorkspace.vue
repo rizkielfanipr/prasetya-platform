@@ -30,6 +30,8 @@ const props = defineProps<{
     limits: ContentLimits;
     findings: RuleFinding[];
     brandRulesVersion: number | null;
+    /** The active revision is Hermes' and Hermes may still replace it; the notice goes once a person writes. */
+    hermesDraft?: boolean;
     /** Null outside Draft: AI only writes Drafts. */
     ai: ItemAi | null;
     /** Null outside Draft: references are edited on a Draft only. */
@@ -128,6 +130,10 @@ function cancelEdit(): void {
             >
                 <ExclamationTriangleIcon class="mt-0.5 size-4 shrink-0 stroke-2" aria-hidden="true" />Anda mengedit konten yang sudah siap posting. Menyimpan
                 perubahan membuat revisi baru dan mengembalikan konten ke Draft.
+            </p>
+            <p v-else-if="hermesDraft" class="flex items-start gap-2 rounded-xl bg-tint-50 px-4 py-3 text-sm text-foreground" data-testid="hermes-draft-note">
+                <SparklesIcon class="mt-0.5 size-4 shrink-0 stroke-2 text-primary-text" aria-hidden="true" />Draf ini ditulis Hermes atas nama
+                {{ revision.author }}. Periksa sebelum menandai siap posting; setelah Anda menyimpan, Hermes tidak mengubahnya lagi.
             </p>
             <p
                 v-else-if="revision.generatedBy"

@@ -19,6 +19,7 @@ use App\Domain\Content\ContentAvailability;
 use App\Domain\Content\Enums\ContentStatus;
 use App\Domain\Content\Exceptions\ContentActionRefused;
 use App\Domain\Content\Exceptions\InvalidContentImage;
+use App\Domain\Content\Hermes\Support\HermesDraftPolicy;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentGenerationRun;
 use App\Domain\Content\Models\ContentItem;
@@ -31,6 +32,7 @@ use App\Http\Presenters\ContentAiPresenter;
 use App\Http\Presenters\ContentBrandPresenter;
 use App\Http\Presenters\ContentPresenter;
 use App\Http\Presenters\ContentResearchPresenter;
+use App\Http\Requests\BackOffice\Content\ContentRevisionRules;
 use App\Http\Requests\BackOffice\Content\MarkContentPublishedRequest;
 use App\Http\Requests\BackOffice\Content\SaveContentRevisionRequest;
 use App\Http\Requests\BackOffice\Content\StoreContentItemRequest;
@@ -75,7 +77,7 @@ final class ContentItemController
      * posting package; Published the posted revision and insight; Archived a read-only summary. Research, the full
      * revision history, AI runs, and the audit are loaded on demand by ContentItemEvidenceController.
      */
-    public function show(Request $request, ContentItem $item, ContentAvailability $availability, AuditTrail $trail, ContentRuleValidator $rules, RequestCopyGeneration $generation): Response
+    public function show(Request $request, ContentItem $item, ContentAvailability $availability, AuditTrail $trail, ContentRuleValidator $rules, RequestCopyGeneration $generation, HermesDraftPolicy $hermes): Response
     {
         $item->load([
             'brand.currentProfile', 'theme', 'campaign', 'creator', 'revisions:id,public_id,content_item_id,number',
@@ -100,9 +102,11 @@ final class ContentItemController
             'item' => ContentPresenter::item($item),
             'revision' => ContentPresenter::revision($active),
             'actions' => $availability->for($item, $this->actor($request)),
-            'limits' => $editable ? ['maxHashtags' => SaveContentRevisionRequest::MAX_HASHTAGS, 'captionMax' => 2200] : null,
+            'limits' => $editable ? ['maxHashtags' => ContentRevisionRules::MAX_HASHTAGS, 'captionMax' => ContentRevisionRules::CAPTION_MAX] : null,
             'findings' => $editable ? ContentBrandPresenter::findings($rules->check($item, $active)) : null,
             'brandRulesVersion' => $editable ? $item->brand->currentProfile?->version : null,
+            // A Hermes draft Hermes may still replace (ADR-0019 §5): gone as soon as a person writes on the item.
+            'hermesDraft' => $status === ContentStatus::Draft && $active->writtenByHermes() && $hermes->refusal($item) === null,
             'planOptions' => $editable ? ContentBrandPresenter::planOptions($item->brand) : null,
             // AI only writes Drafts, so only a Draft gets its availability and latest run; the run history is evidence.
             'ai' => $status === ContentStatus::Draft ? ['unavailableReason' => $generation->reason($item), 'current' => $this->latestRun($item)] : null,

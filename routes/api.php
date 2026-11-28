@@ -46,6 +46,7 @@ Route::middleware('throttle:hermes')->prefix('internal/content')->name('internal
             'get_content_performance' => 'contentPerformance',
             'find_similar_topics' => 'similarTopics',
             'get_weekly_planning_constraints' => 'weeklyPlanningConstraints',
+            'get_item_draft' => 'itemDraft',
         ] as $tool => $method) {
             Route::post("tools/{$tool}", [HermesToolController::class, $method])->name($tool);
         }
@@ -56,4 +57,6 @@ Route::middleware('throttle:hermes')->prefix('internal/content')->name('internal
         ->middleware(AuthenticateHermes::class.':content:research,write')->name('submit_research');
     Route::post('tools/submit_weekly_plan_draft', [HermesWriteController::class, 'weeklyPlan'])
         ->middleware(AuthenticateHermes::class.':content:plan,write')->name('submit_weekly_plan_draft');
+    Route::post('tools/submit_revision_draft', [HermesWriteController::class, 'revisionDraft'])
+        ->middleware(AuthenticateHermes::class.':content:draft,write')->name('submit_revision_draft');
 });

@@ -11,6 +11,7 @@ use App\Domain\Content\Hermes\Tools\ReadActiveCampaigns;
 use App\Domain\Content\Hermes\Tools\ReadBrandProfile;
 use App\Domain\Content\Hermes\Tools\ReadContentPerformance;
 use App\Domain\Content\Hermes\Tools\ReadContentRules;
+use App\Domain\Content\Hermes\Tools\ReadItemDraft;
 use App\Domain\Content\Hermes\Tools\ReadProductFacts;
 use App\Domain\Content\Hermes\Tools\ReadRecentContent;
 use App\Domain\Content\Hermes\Tools\ReadWeeklyPlanningConstraints;
@@ -99,6 +100,13 @@ final class HermesToolController
         ]);
 
         return ApiResponse::success($read($this->brand($request, $validated), CarbonImmutable::parse($validated['week_start'], BusinessTime::zone())));
+    }
+
+    public function itemDraft(Request $request, ReadItemDraft $read): JsonResponse
+    {
+        $validated = $request->validate([...self::BASE, 'item_id' => ['required', 'string', 'max:26']]);
+
+        return ApiResponse::success($read($this->brand($request, $validated), $validated['item_id']));
     }
 
     /** @param  array<string, mixed>  $validated */

@@ -110,7 +110,7 @@ describe('ContentAiAssistant', () => {
         expect(aiButton(wrapper).text()).toBe('AI sedang menulis…');
         vi.advanceTimersByTime(3000);
         expect(inertia.reload).toHaveBeenCalledTimes(1);
-        expect(inertia.reload).toHaveBeenCalledWith({ only: ['ai', 'item', 'revision', 'findings', 'actions'] });
+        expect(inertia.reload).toHaveBeenCalledWith({ only: ['ai', 'item', 'revision', 'findings', 'actions', 'hermesDraft'] });
         expect(wrapper.get('[aria-live="polite"]').text()).toBe('AI sedang menulis draft.');
 
         await wrapper.setProps({ ai: { unavailableReason: null, current: run() } });

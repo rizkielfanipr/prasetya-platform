@@ -99,6 +99,8 @@ final class ContentPresenter
                 'promptVersion' => $revision->generationRun->prompt_version,
                 'fields' => $revision->generationRun->fields,
             ],
+            // Written by Hermes for its person (ADR-0019 §5); `author` is that person.
+            'writtenByHermes' => $revision->writtenByHermes(),
             'author' => $revision->author->name,
             'submittedBy' => $revision->submitter?->name,
             'submittedAt' => $revision->submitted_at?->toIso8601ZuluString(),

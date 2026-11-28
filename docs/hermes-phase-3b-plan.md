@@ -1,7 +1,9 @@
 # Hermes integration — Phase 3b implementation plan
 
-- Status: Accepted. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28; ADR-0019 §4 and §5 are amended to match.
+- Status: Implemented. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28; ADR-0019 §4 and §5 are amended to match.
 - Date: 2026-11-28
+
+> **As built** (differs from the plan below): a person's write is read from the **audit** (`content.revised`, which every save and image upload records, and `content.generation_requested`), not from timestamps. `updated_at` has one-second precision, so an edit in the same second as acceptance would slip past it. For the same reason `revision_version` is a hash of the revision's id, its seven fields, and its image checksum, not of `updated_at`. The editor notice follows a `hermesDraft` page prop that is true only while Hermes may still write, so it also disappears when a person edits Hermes' own revision in place. `submit_revision_draft` reports findings on its first response only (a replay reads them with `get_item_draft`). The refusal messages live in `HermesDraftPolicy`. Unknown fields are read from the raw input, because `validated()` drops nested keys without a rule. The demo data include one accepted item with a Hermes draft.
 - Depends on: [ADR-0019](decisions/0019-hermes-internal-tool-api.md) §5, [phase 3 plan](hermes-phase-3-plan.md) (3a in #14)
 - Related: [ADR-0012](decisions/0012-simplified-content-studio-workflow.md), [ADR-0013](decisions/0013-status-driven-content-detail-workspace.md)
 

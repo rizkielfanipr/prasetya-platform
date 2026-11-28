@@ -62,7 +62,7 @@ watch(
         if (running) {
             announcement.value = 'AI sedang menulis draft.';
             timer = window.setInterval(() => {
-                router.reload({ only: ['ai', 'item', 'revision', 'findings', 'actions'] });
+                router.reload({ only: ['ai', 'item', 'revision', 'findings', 'actions', 'hermesDraft'] });
             }, POLL_MS);
         } else if (wasRunning) {
             const last = props.ai.current;

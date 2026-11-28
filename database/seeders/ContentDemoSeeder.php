@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Domain\Auth\Models\User;
+use App\Domain\Content\Actions\AcceptPlanEntry;
 use App\Domain\Content\Actions\AddContentFact;
 use App\Domain\Content\Actions\ArchiveContent;
 use App\Domain\Content\Actions\CreateContentItem;
@@ -15,7 +16,9 @@ use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Actions\UpdateBrandProfile;
 use App\Domain\Content\Hermes\Actions\IssueHermesToken;
 use App\Domain\Content\Hermes\Actions\StartAgentRun;
+use App\Domain\Content\Hermes\Actions\SubmitRevisionDraft;
 use App\Domain\Content\Hermes\Actions\SubmitWeeklyPlan;
+use App\Domain\Content\Hermes\Support\HermesDraftPolicy;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentItem;
 use App\Domain\Content\Support\ContentPlan;
@@ -113,12 +116,24 @@ class ContentDemoSeeder extends Seeder
         }
 
         // One Hermes proposal for next week, through the real Hermes actions (ADR-0019 §5), so Usulan Hermes has data.
-        $token = app(IssueHermesToken::class)('hermes-demo', ['content:read', 'content:plan'], $writer)['token'];
+        $token = app(IssueHermesToken::class)('hermes-demo', ['content:read', 'content:plan', 'content:draft'], $writer)['token'];
         $run = app(StartAgentRun::class)($token, $brand->code, 'Rencana minggu depan (data contoh)');
         $next = $monday->addWeek();
         app(SubmitWeeklyPlan::class)($run, $brand, $writer, $next, 'Edukasi kecepatan website (data contoh)', "Dua posting edukasi untuk pemilik UMKM.\nSatu ajakan konsultasi di akhir minggu.", [], [
             ['planned_at' => $next->addDay()->setTime(10, 0)->toIso8601String(), 'idea' => "Waktu muat dan pelanggan yang pergi\nBahas hubungan kecepatan website dengan penjualan.", 'theme' => array_key_first($themes), 'rationale' => 'Pertanyaan yang sering masuk lewat DM.'],
             ['planned_at' => $next->addDays(3)->setTime(10, 0)->toIso8601String(), 'idea' => 'Tiga cara cek kecepatan website sendiri', 'topic' => 'Kecepatan website'],
         ]);
+
+        // A week later, an entry already accepted and drafted by Hermes (phase 3b), so the item page shows its notice.
+        $later = $next->addWeek();
+        $drafted = app(SubmitWeeklyPlan::class)($run, $brand, $writer, $later, 'Persiapan peluncuran (data contoh)', 'Satu posting checklist.', [], [
+            ['planned_at' => $later->addDays(2)->setTime(10, 0)->toIso8601String(), 'idea' => "Checklist sebelum website diluncurkan\nDomain, SSL, kecepatan, dan formulir kontak."],
+        ]);
+        $item = app(AcceptPlanEntry::class)($drafted->entries()->sole(), $writer);
+        app(SubmitRevisionDraft::class)($run, $brand, $writer, $item, HermesDraftPolicy::version($item->refresh()->activeRevision ?? throw new RuntimeException('No revision.')), [
+            'objective' => 'Membantu pemilik usaha meluncurkan website tanpa lupa langkah penting.',
+            'caption' => 'Sebelum website tayang, cek lima hal ini: domain, SSL, kecepatan, formulir kontak, dan tampilan di ponsel.',
+            'hashtags' => '#websiteumkm #bisnisonline',
+        ], 'Draf contoh.');
     }
 }

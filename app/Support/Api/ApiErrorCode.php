@@ -18,6 +18,10 @@ enum ApiErrorCode: string
     case RunLimitReached = 'RUN_LIMIT_REACHED';
     case RunBrandMismatch = 'RUN_BRAND_MISMATCH';
     case PlanAlreadyProposed = 'PLAN_ALREADY_PROPOSED';
+    case ItemNotFromHermes = 'ITEM_NOT_FROM_HERMES';
+    case ItemNotDraft = 'ITEM_NOT_DRAFT';
+    case ItemTakenOver = 'ITEM_TAKEN_OVER';
+    case RevisionStale = 'REVISION_STALE';
     case InternalError = 'INTERNAL_ERROR';
     case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
     case ApplicationNotFound = 'APPLICATION_NOT_FOUND';

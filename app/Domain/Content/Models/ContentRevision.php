@@ -33,6 +33,7 @@ use LogicException;
  * @property Carbon|null $submitted_at
  * @property int|null $brand_profile_id
  * @property int|null $generation_run_id
+ * @property int|null $content_agent_run_id set when Hermes wrote it (ADR-0019 §5); its author is the token's person
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read ContentItem $item
@@ -107,6 +108,11 @@ class ContentRevision extends Model
     public function generationRun(): BelongsTo
     {
         return $this->belongsTo(ContentGenerationRun::class, 'generation_run_id');
+    }
+
+    public function writtenByHermes(): bool
+    {
+        return $this->content_agent_run_id !== null;
     }
 
     /** @return BelongsTo<ContentBrandProfile, $this> */
