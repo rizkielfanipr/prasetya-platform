@@ -98,3 +98,14 @@ it('scopes an entry to its plan and needs a signed-in person', function (): void
 
     test()->actingAs(admin())->post("/content/proposals/{$otherPlan->public_id}/entries/{$this->entries[0]->public_id}/accept")->assertNotFound();
 });
+
+it('refuses an entry whose topic is longer than an item can hold, with a message instead of a server error', function (): void {
+    // Proposals stored before the 80-character limit reached Hermes could carry a longer topic.
+    $this->entries[1]->update(['topic' => 'Paket website untuk UMKM: Landing Starter, Landing Professional, Company Profile, Business Website']);
+
+    test()->actingAs(admin())->post("/content/proposals/{$this->plan->public_id}/entries/{$this->entries[1]->public_id}/accept")
+        ->assertRedirect()->assertSessionHas('error', 'Topik maksimal 80 karakter. Perpendek topiknya terlebih dahulu.');
+
+    expect(ContentItem::query()->count())->toBe(0)
+        ->and($this->entries[1]->refresh()->decision)->toBe(ContentWeeklyPlanEntry::PENDING);
+});

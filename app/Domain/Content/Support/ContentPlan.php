@@ -13,6 +13,9 @@ use Carbon\CarbonInterface;
 /** An item's plan: title, planned time, and optionally its theme, campaign, and topic. */
 final readonly class ContentPlan
 {
+    /** The width of `content_items.topic`; every way in (a person's form, Hermes, a proposal) is held to it. */
+    public const int TOPIC_MAX = 80;
+
     public function __construct(
         public string $title,
         public CarbonInterface $plannedAt,
@@ -29,6 +32,10 @@ final readonly class ContentPlan
      */
     public function attributesFor(ContentBrand $brand, ?int $currentThemeId = null, ?int $currentCampaignId = null): array
     {
+        // A refusal the person can read, never a database error, whatever path the topic came from.
+        if ($this->topic !== null && mb_strlen(trim($this->topic)) > self::TOPIC_MAX) {
+            throw ContentActionRefused::because('Topik maksimal '.self::TOPIC_MAX.' karakter. Perpendek topiknya terlebih dahulu.');
+        }
         foreach ([[$this->theme, $currentThemeId, 'Tema'], [$this->campaign, $currentCampaignId, 'Campaign']] as [$choice, $current, $label]) {
             if ($choice === null) {
                 continue;

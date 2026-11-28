@@ -143,6 +143,9 @@ it('checks entries the way a person is checked', function (): void {
     expect(array_keys($response->json('error.fields')))->toBe(['entries.0.planned_at', 'entries.1.theme', 'entries.2.campaign', 'entries.3.source_urls'])
         ->and(ContentWeeklyPlan::query()->count())->toBe(0);
     hermesWrite('submit_weekly_plan_draft', [...planBody(), 'week_start' => $monday->addDay()->toDateString()], 'k-2')->assertUnprocessable();
+    // A topic must fit an item's topic (80), or accepting the entry could never succeed.
+    hermesWrite('submit_weekly_plan_draft', planBody([['planned_at' => $monday->setTime(10, 0)->toIso8601String(), 'idea' => 'Topik kepanjangan', 'topic' => str_repeat('a', 81)]]), 'k-3')
+        ->assertUnprocessable()->assertJsonStructure(['error' => ['fields' => ['entries.0.topic']]]);
 });
 
 it('warns about a repeated topic without blocking, and keeps one open proposal per week', function (): void {

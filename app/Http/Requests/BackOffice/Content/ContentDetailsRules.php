@@ -21,7 +21,7 @@ final class ContentDetailsRules
             'planned_at' => ['required', 'date_format:'.BusinessTime::LOCAL_FORMAT],
             'theme' => ['nullable', 'string', 'size:26', 'exists:content_themes,public_id'],
             'campaign' => ['nullable', 'string', 'size:26', 'exists:content_campaigns,public_id'],
-            'topic' => ['nullable', 'string', 'max:80'],
+            'topic' => ['nullable', 'string', 'max:'.ContentPlan::TOPIC_MAX],
         ];
     }
 
