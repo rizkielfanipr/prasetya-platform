@@ -1,7 +1,16 @@
 # Hermes integration — Phase 4 plan: local runtime and shadow-mode pilot
 
-- Status: Accepted. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28, including approval in principle for the spike installs, which are confirmed again just before each one runs. ADR-0019 §1 and §7 are amended to match.
+- Status: Repo pieces implemented (step 2); installs and the spike are next, each with the owner's yes. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28, including approval in principle for the spike installs, which are confirmed again just before each one runs. ADR-0019 §1 and §7 are amended to match.
 - Date: 2026-11-28
+
+> **Step 2 as built** (differs from the plan below):
+>
+> - The adapter exposes **14** tools: `start_agent_run`, the nine reads including 3b's `get_item_draft`, the three writes, and `complete_agent_run`.
+> - Run-scoped writes key `Idempotency-Key` on the agent run, the tool, and the arguments. `start_agent_run`, which has no run yet, is keyed per adapter process, so a retry in one session replays while a new session starts a new run.
+> - The images are read from `HERMES_IMAGE` and `EGRESS_IMAGE` (set in the git-ignored `deploy/hermes/.env`), and Compose refuses to start until both are pinned.
+> - The proxy is Squid (`ubuntu/squid`, to verify), with caching off and query strings stripped from its log.
+> - A Pest contract test keeps the adapter's tool paths equal to the `api/internal/content/*` routes, and its `Idempotency-Key` set equal to the routes that require one.
+> - The pilot runs with `compose run --rm hermes chat`, never as a gateway, so no port is published.
 - Depends on: [ADR-0019](decisions/0019-hermes-internal-tool-api.md) (phases 1–3b in #11, #13, #14, #15), [`runbooks/content-studio-hermes.md`](runbooks/content-studio-hermes.md)
 - Related: [`content-studio-ai-planning-plan.md`](content-studio-ai-planning-plan.md) (Standar runtime Hermes, Fase 5), [`content-studio-ai-implementation-prompt.md`](content-studio-ai-implementation-prompt.md) §13
 

@@ -1,0 +1,62 @@
+# Hermes Agent, local shadow-mode pilot (ADR-0019 §7, docs/hermes-phase-4-plan.md). No secrets live in this file.
+#
+# Nothing runs until both images are pinned by tag AND digest after the owner's approved pull, e.g.
+#   HERMES_IMAGE=nousresearch/hermes-agent:X.Y.Z@sha256:...   EGRESS_IMAGE=ubuntu/squid:X.Y@sha256:...
+# (export them, or put them in deploy/hermes/.env, which is git-ignored). Until then Compose stops with the message below.
+#
+# Runs by hand, never as a gateway, so no port is published:
+#   docker compose -f deploy/hermes/compose.yaml run --rm hermes setup   # once; the owner types the keys
+#   docker compose -f deploy/hermes/compose.yaml run --rm hermes chat    # one pilot session
+#   docker compose -f deploy/hermes/compose.yaml down                    # stop everything
+name: prasetya-hermes
+
+services:
+  hermes:
+    image: ${HERMES_IMAGE:?Pin nousresearch/hermes-agent:X.Y.Z@sha256:... after the approved pull (docs/runbooks/content-studio-hermes.md)}
+    stdin_open: true
+    tty: true
+    volumes:
+      # All Hermes state (keys in .env, config.yaml with the Content Studio token, sessions). Outside this repo.
+      - ${HOME}/.hermes:/opt/data
+      # The MCP adapter, read-only. Hermes runs it as a stdio server (config.example.yaml).
+      - ./bridge:/opt/bridge:ro
+    environment:
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      http_proxy: http://egress:3128
+      https_proxy: http://egress:3128
+      NO_PROXY: ""
+      no_proxy: ""
+    # The internal network has no route out: the proxy is the only exit.
+    networks: [internal]
+    depends_on: [egress]
+    security_opt: ["no-new-privileges:true"]
+    # Verify in the spike: if the image's entrypoint switches user itself, add back only what it needs (CHOWN, SETUID, SETGID).
+    cap_drop: [ALL]
+    mem_limit: 4g
+    cpus: 2.0
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  egress:
+    image: ${EGRESS_IMAGE:?Pin ubuntu/squid:X.Y@sha256:... after the approved pull (docs/runbooks/content-studio-hermes.md)}
+    volumes:
+      - ./egress/squid.conf:/etc/squid/squid.conf:ro
+      - ./egress/allowlist.txt:/etc/squid/allowlist.txt:ro
+    networks: [internal, outside]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Squid drops to its own user at start (verify in the spike).
+    cap_add: [SETUID, SETGID]
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  internal:
+    internal: true
+  outside: {}

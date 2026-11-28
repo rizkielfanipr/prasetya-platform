@@ -1,0 +1,51 @@
+# Hermes Agent configuration for the Content Studio pilot (ADR-0019 §1, §7; docs/hermes-phase-4-plan.md).
+# Copy to ~/.hermes/config.yaml, `chmod 600` it, and fill every <...>. Never commit the filled copy.
+# Keys for the model provider and Tavily are typed by the owner in `hermes setup` and live in ~/.hermes/.env.
+# Keys marked "verify" come from the docs' summary, not verbatim text, and are confirmed in the spike.
+
+model:
+  provider: <the provider chosen in `hermes setup`>
+  default: <the model>
+
+web:
+  backend: tavily # TAVILY_API_KEY in ~/.hermes/.env
+
+agent:
+  # Only web search and the Content Studio tools stay. Laravel is the source of truth, so memory is off too.
+  # verify: take the exact names from `hermes tools list` and update this list and the runbook.
+  disabled_toolsets: [terminal, file, code_execution, browser, messaging, memory]
+
+# Belt and braces should a toolset name above be wrong (verify).
+memory:
+  write_approval: true
+skills:
+  write_approval: true
+
+mcp_servers:
+  content_studio:
+    command: python3
+    args: ["-I", "/opt/bridge/content_studio_mcp.py"]
+    # Stdio servers get a filtered environment, so everything the adapter needs is listed here.
+    env:
+      CONTENT_STUDIO_URL: "http://host.docker.internal:8000"
+      CONTENT_STUDIO_TOKEN: "<paste the token printed by php artisan hermes:token; shown once>"
+      HTTP_PROXY: "http://egress:3128"
+      HTTPS_PROXY: "http://egress:3128"
+    tools:
+      include:
+        - start_agent_run
+        - get_brand_profile
+        - get_content_rules
+        - get_active_campaigns
+        - get_approved_product_facts
+        - get_recent_content
+        - get_content_performance
+        - find_similar_topics
+        - get_weekly_planning_constraints
+        - get_item_draft
+        - submit_research
+        - submit_weekly_plan_draft
+        - submit_revision_draft
+        - complete_agent_run
+      prompts: false
+      resources: false
