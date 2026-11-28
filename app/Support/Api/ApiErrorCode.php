@@ -11,6 +11,8 @@ enum ApiErrorCode: string
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case RateLimited = 'RATE_LIMITED';
     case OriginNotAllowed = 'ORIGIN_NOT_ALLOWED';
+    case Unauthenticated = 'UNAUTHENTICATED';
+    case Forbidden = 'FORBIDDEN';
     case InternalError = 'INTERNAL_ERROR';
     case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
     case ApplicationNotFound = 'APPLICATION_NOT_FOUND';
