@@ -15,6 +15,7 @@ use App\Domain\Content\Models\ContentItem;
 use App\Domain\Content\Models\ContentResearchRun;
 use App\Domain\Content\Models\ContentResearchSource;
 use App\Domain\Content\Models\ContentRevision;
+use App\Domain\Content\Support\ContentPlan;
 use App\Domain\Content\Support\RuleFinding;
 use App\Http\Middleware\AuthenticateHermes;
 use App\Http\Requests\BackOffice\Content\ContentRevisionRules;
@@ -98,7 +99,7 @@ final class HermesWriteController
             'entries.*.idea' => ['required', 'string', 'max:1000'],
             'entries.*.theme' => ['nullable', 'string', 'max:120'],
             'entries.*.campaign' => ['nullable', 'string', 'max:160'],
-            'entries.*.topic' => ['nullable', 'string', 'max:200'],
+            'entries.*.topic' => ['nullable', 'string', 'max:'.ContentPlan::TOPIC_MAX],
             'entries.*.rationale' => ['nullable', 'string', 'max:500'],
             'entries.*.source_urls' => ['nullable', 'array', 'max:8'],
             'entries.*.source_urls.*' => ['string', 'max:2048'],

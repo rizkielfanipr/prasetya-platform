@@ -88,7 +88,8 @@ TOOLS: Dict[str, tuple] = {
                                           "research_run_ids": {"type": "array", "items": _string},
                                           "entries": {"type": "array", "minItems": 1, "maxItems": 14, "items": _schema(
                                               {"planned_at": {"type": "string", "description": "ISO 8601 with offset, inside the week"},
-                                               "idea": {"type": "string", "maxLength": 1000}, "theme": _string, "campaign": _string, "topic": _string,
+                                               "idea": {"type": "string", "maxLength": 1000}, "theme": _string, "campaign": _string,
+                                               "topic": {"type": "string", "maxLength": 80, "description": "Short label, at most 80 characters"},
                                                "rationale": {"type": "string", "maxLength": 500}, "source_urls": {"type": "array", "maxItems": 8, "items": _string}},
                                               ["planned_at", "idea"])}},
                                          ["brand_code", "agent_run_id", "week_start", "objective", "strategy", "entries"])),
