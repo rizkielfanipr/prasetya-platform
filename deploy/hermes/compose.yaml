@@ -5,7 +5,8 @@
 # (export them, or put them in deploy/hermes/.env, which is git-ignored). Until then Compose stops with the message below.
 #
 # Runs by hand, never as a gateway, so no port is published:
-#   docker compose -f deploy/hermes/compose.yaml run --rm hermes setup   # once; the owner types the keys
+#   docker compose -f deploy/hermes/compose.yaml run --rm hermes setup   # once; the owner types the model and Tavily keys
+#   (the Content Studio token goes in ~/.hermes-secrets/content_studio_token, mode 600; see the runbook)
 #   docker compose -f deploy/hermes/compose.yaml run --rm hermes chat    # one pilot session
 #   docker compose -f deploy/hermes/compose.yaml down                    # stop everything
 name: prasetya-hermes
@@ -16,10 +17,15 @@ services:
     stdin_open: true
     tty: true
     volumes:
-      # All Hermes state (keys in .env, config.yaml with the Content Studio token, sessions). Outside this repo.
-      - ${HOME}/.hermes:/opt/data
+      # All Hermes state (keys, config.yaml, sessions, its control socket) in a Docker volume, not a Mac folder:
+      # Docker Desktop does not carry chmod through to sockets on bind mounts, so the gateway socket shows 0755 and
+      # Hermes refuses it (spike, 2026-11-28). Edit with `hermes setup` / `hermes config set` inside the container.
+      - hermes-data:/opt/data
       # The MCP adapter, read-only. Hermes runs it as a stdio server (config.example.yaml).
       - ./bridge:/opt/bridge:ro
+    # The Content Studio token, out of config.yaml: a file on the Mac (mode 600), mounted read-only at
+    # /run/secrets/content_studio_token and read by the adapter through CONTENT_STUDIO_TOKEN_FILE.
+    secrets: [content_studio_token]
     environment:
       HTTP_PROXY: http://egress:3128
       HTTPS_PROXY: http://egress:3128
@@ -35,10 +41,12 @@ services:
     networks: [internal]
     depends_on: [egress]
     security_opt: ["no-new-privileges:true"]
-    # Spike 2026-11-28 (v0.23.5): s6-overlay boots as root, so it needs exactly these five, no more. Without FOWNER a
-    # cont-init chmod fails; without KILL the container hangs on stop (root cannot signal the hermes-owned services).
+    # Spike 2026-11-28 (v0.23.5): s6-overlay boots as root, so it needs exactly these, no more. Without FOWNER a
+    # cont-init chmod fails; without KILL the container hangs on stop (root cannot signal the hermes-owned services);
+    # without DAC_READ_SEARCH root cannot even `cd` into the volume's private /opt/data (0700, owned by the remapped
+    # hermes user) before dropping to it. DAC_READ_SEARCH only reads and traverses; it grants no write.
     cap_drop: [ALL]
-    cap_add: [CHOWN, SETUID, SETGID, FOWNER, KILL]
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER, KILL, DAC_READ_SEARCH]
     # Docker Desktop's VM has about 3.8 GB on this Mac; a 4 GB limit would never bind.
     mem_limit: 3g
     cpus: 2.0
@@ -66,3 +74,10 @@ networks:
   internal:
     internal: true
   outside: {}
+
+volumes:
+  hermes-data: {}
+
+secrets:
+  content_studio_token:
+    file: ${HOME}/.hermes-secrets/content_studio_token
