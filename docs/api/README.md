@@ -66,6 +66,17 @@ GET  /orders/{reference}/payment-status   poll until PAID, or show the state
 
 A reference can read the order, so the response leaves out customer contact details.
 
+## Internal Hermes tools (not public)
+
+`POST /api/internal/content/tools/{tool}` serves Hermes only ([ADR-0019](../decisions/0019-hermes-internal-tool-api.md)) and is not in `openapi.yaml`. Every route is 404 unless `CONTENT_HERMES_ENABLED=true`; production must also block `/api/internal/*` at the web server. Auth is `Authorization: Bearer <token>` from `php artisan hermes:token`; a bad or revoked token is 401 `UNAUTHENTICATED`, a token without the tool's ability is 403 `FORBIDDEN`. 60 calls per minute per IP.
+
+| Tool | Ability | Body | `data` |
+|---|---|---|---|
+| `get_brand_profile` | `content:read` | `{"brand_code": "WEBWORKS"}` | `brand {code, name}`, `profile_version`, `audience`, `voice`, `visual_guidance`, `knowledge {version, text}` or null, active `themes [{name, description}]` |
+| `get_content_rules` | `content:read` | `{"brand_code": "WEBWORKS"}` | `brand_code`, `version` (null before the first rules), term/claim/CTA/hashtag/example lists, caption and hashtag limits, `topic_repeat_days` |
+
+An unknown or inactive brand is 404. Phase 1 has no write tool.
+
 ## Error codes
 
-`VALIDATION_FAILED`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR`, `APPLICATION_NOT_FOUND`, `PACKAGE_NOT_FOUND`, `PACKAGE_INACTIVE`, `PACKAGE_APPLICATION_MISMATCH`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS`, `ORDER_NOT_PAYABLE`, `ORDER_ALREADY_PAID`, `CHECKOUT_IN_PROGRESS`, `GATEWAY_UNAVAILABLE`, `WEBHOOK_REJECTED`.
+`VALIDATION_FAILED`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `UNAUTHENTICATED` and `FORBIDDEN` (internal Hermes tools only), `INTERNAL_ERROR`, `APPLICATION_NOT_FOUND`, `PACKAGE_NOT_FOUND`, `PACKAGE_INACTIVE`, `PACKAGE_APPLICATION_MISMATCH`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS`, `ORDER_NOT_PAYABLE`, `ORDER_ALREADY_PAID`, `CHECKOUT_IN_PROGRESS`, `GATEWAY_UNAVAILABLE`, `WEBHOOK_REJECTED`.

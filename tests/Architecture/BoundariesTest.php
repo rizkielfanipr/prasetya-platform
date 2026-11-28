@@ -23,6 +23,26 @@ arch('content studio never touches orders, payments, packages, or gateways (ADR-
     ->expect('App\Domain\Content')
     ->not->toUse(['App\Domain\Orders', 'App\Domain\Payments', 'App\Domain\Packages', 'App\Domain\Customers', 'Illuminate\Support\Facades\Http']);
 
+// ADR-0019 section 6: Hermes can never approve, publish, archive, or change brand knowledge, campaigns, facts, or themes.
+arch('the Hermes surface cannot reach status or brand-write actions')
+    ->expect(['App\Http\Controllers\Internal', 'App\Domain\Content\Hermes\Tools'])
+    ->not->toUse([
+        'App\Domain\Content\Actions\MarkContentReady',
+        'App\Domain\Content\Actions\MarkContentPublished',
+        'App\Domain\Content\Actions\ArchiveContent',
+        'App\Domain\Content\Actions\ReturnContentToDraft',
+        'App\Domain\Content\Actions\UpdateBrandProfile',
+        'App\Domain\Content\Actions\SaveBrandKnowledge',
+        'App\Domain\Content\Actions\SaveCampaign',
+        'App\Domain\Content\Actions\SavePillar',
+        'App\Domain\Content\Actions\AddContentFact',
+        'App\Domain\Content\Actions\RetireContentFact',
+        'App\Domain\Content\Actions\SelectCopyModel',
+        'App\Domain\Content\Hermes\Actions',
+        'App\Domain\Orders',
+        'App\Domain\Payments',
+    ]);
+
 arch('controllers do not open transactions')
     ->expect('App\Http\Controllers')
     ->not->toUse('Illuminate\Support\Facades\DB');

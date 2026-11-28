@@ -20,6 +20,15 @@ Content Studio works without any AI service. This runbook will hold the steps to
   - Its secrets are separate from Laravel's, with the least permissions.
 - **Fallback:** to stop Hermes, stop the container and revoke its service token. Content Studio keeps working manually. Keep the volume for investigation until a retention decision allows deleting it.
 
+## Laravel side: ready for the local pilot (ADR-0019 phase 1)
+
+The read tools exist; Hermes itself is still not installed. To let a local Hermes read one brand:
+
+1. In the local `.env` only: `CONTENT_HERMES_ENABLED=true`, then `php artisan config:clear`.
+2. `php artisan hermes:token hermes-local-macos` (default ability `content:read`). Paste the printed token into Hermes' secret store at once; it is shown only this time.
+3. Hermes calls `POST http://host.docker.internal:8000/api/internal/content/tools/get_brand_profile` (or `get_content_rules`) with `Authorization: Bearer <token>` and `{"brand_code": "WEBWORKS"}`.
+4. To stop Hermes: `php artisan hermes:token --revoke=<public id>` (the part before the dot), or set the flag back to `false`.
+
 ## To be written in phase 5
 
 Install and first run (local), VPS setup, backup and restore of the volume, credential rotation, image upgrade and rollback, provider outage, and budget incident.

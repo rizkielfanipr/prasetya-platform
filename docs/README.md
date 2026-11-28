@@ -22,6 +22,7 @@ This directory is the engineering source of truth for Prasetya Platform. Product
 | [`content-detail-workspace-simplification-plan.md`](content-detail-workspace-simplification-plan.md) | Detail konten berbasis status: Draft untuk membuat, Ready untuk posting, Published untuk performa, dan evidence secara kontekstual | Disetujui (ADR-0013), Fase 0–5 selesai, menunggu review |
 | [`content-studio-simplification-implementation-prompt.md`](content-studio-simplification-implementation-prompt.md) | Prompt coding-agent bertahap untuk lifecycle creator-owned, Calendar workspace, migrasi status, compatibility, dan weekly AI planning | Reference |
 | [`content-studio-ai-implementation-prompt.md`](content-studio-ai-implementation-prompt.md) | Prompt coding-agent bertahap untuk Content Studio manual, OpenAI, research tools, Hermes/Docker, approval, dan posting manual | Reference |
+| [`hermes-phase-1-plan.md`](hermes-phase-1-plan.md) | Hermes internal tool API phase 1: service tokens, flag, and the two read tools | Implemented (ADR-0019) |
 | [`decisions/`](decisions/) | Architecture Decision Records (ADRs) for consequential technical choices | Active |
 | [`assets/`](assets/) | Approved visual references used by design documentation | Reference |
 | [`api/README.md`](api/README.md), [`api/openapi.yaml`](api/openapi.yaml) | Public REST API conventions and contract | Active |

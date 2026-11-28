@@ -15,6 +15,8 @@ use App\Domain\Content\Ai\CopyModels;
 use App\Domain\Content\Ai\CopyPromptBuilder;
 use App\Domain\Content\Contracts\CopyGenerator;
 use App\Domain\Content\Exceptions\ContentActionRefused;
+use App\Domain\Content\Hermes\Actions\IssueHermesToken;
+use App\Domain\Content\Hermes\Actions\RevokeHermesToken;
 use App\Domain\Content\Migration\ContentStatusAudit;
 use App\Domain\Content\Migration\LegacyStatusMap;
 use App\Domain\Content\Models\ContentBrand;
@@ -277,6 +279,34 @@ Artisan::command('content:eval-copy {--file=resources/content-eval/copy-v1.json}
 
     return $failed === 0 ? Command::SUCCESS : Command::FAILURE;
 })->purpose('Evaluate the configured content AI provider against the copy scenarios');
+
+// Hermes internal tool API (ADR-0019): mint or revoke a service token. The plaintext is printed once, never stored.
+Artisan::command('hermes:token {name? : e.g. hermes-local-macos} {--abilities=content:read : Comma-separated} {--revoke= : Public id of the token to revoke}', function (IssueHermesToken $issue, RevokeHermesToken $revokeToken): int {
+    $revokeId = (string) $this->option('revoke');
+    if ($revokeId !== '') {
+        if (! $revokeToken($revokeId)) {
+            $this->error('Token tidak ditemukan atau sudah dicabut.');
+
+            return Command::FAILURE;
+        }
+        $this->info("Token {$revokeId} dicabut.");
+
+        return Command::SUCCESS;
+    }
+
+    try {
+        $issued = $issue((string) $this->argument('name'), array_values(array_filter(array_map('trim', explode(',', (string) $this->option('abilities'))))));
+    } catch (ContentActionRefused $refused) {
+        $this->error($refused->getMessage());
+
+        return Command::FAILURE;
+    }
+    $this->line("Token {$issued['token']->public_id} ({$issued['token']->name}): ".implode(', ', $issued['token']->abilities));
+    $this->warn('Simpan sekarang di secret store Hermes. Token ini tidak akan ditampilkan lagi:');
+    $this->line($issued['plaintext']);
+
+    return Command::SUCCESS;
+})->purpose('Mint or revoke a Hermes service token');
 
 Schedule::command('platform:expire-stale')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('platform:prune-idempotency')->daily();

@@ -1,0 +1,107 @@
+# ADR-0019: Hermes reaches Content Studio through an internal, least-privilege tool API
+
+- Status: Accepted (phase 1 implemented, see [`../hermes-phase-1-plan.md`](../hermes-phase-1-plan.md))
+- Date: 2026-11-28
+- Decision owners: Prasetya Group
+- Related: [ADR-0011](0011-content-studio-authority-boundary.md), [ADR-0012](0012-simplified-content-studio-workflow.md), [ADR-0017](0017-simplified-content-studio-surfaces.md), [ADR-0006](0006-money-identifiers-idempotency.md), [`../content-studio-ai-planning-plan.md`](../content-studio-ai-planning-plan.md), [`../runbooks/content-studio-hermes.md`](../runbooks/content-studio-hermes.md)
+
+> This ADR is a **design proposal**. Nothing is installed or built yet. It fixes the contract that phase 5 will implement, so the runtime work in the runbook has a stable target. It changes no existing behaviour; Content Studio keeps working with no AI at all.
+
+## Context
+
+[ADR-0011](0011-content-studio-authority-boundary.md) makes Hermes a separate, least-privilege service that reaches Laravel only through authenticated internal tools. [ADR-0012](0012-simplified-content-studio-workflow.md) collapsed the lifecycle to **Draft → Ready → Published → Archived**, owned by one operator, with no formal approval gate. The planning document lists tool names, but several details are still open: the transport and auth, exact request/response schemas, how runs are tracked, how idempotency and versioning work, and how a local macOS Docker Desktop runtime talks to a Laravel dev server that has no public endpoint.
+
+The constraints that shape this decision:
+
+- Laravel stays the single source of truth; Hermes never touches MySQL, Laravel's `.env`, SSH/deploy keys, the Docker socket, or backups.
+- AI output is untrusted and lands only as **Draft** content, validated like user input; it never flips an item to Ready, Published, or Archived.
+- There is no queue worker on the cPanel host; the local dev machine has Docker Desktop.
+- Every write must be safe to retry (idempotency key, agent run id, expected version).
+
+## Decision
+
+### 1. Transport: private JSON-over-HTTP API, not MCP or DB access
+
+Hermes calls a set of `POST /api/internal/content/...` endpoints that each return one JSON object in the API envelope. The route group lives in `routes/api.php` (hence Laravel's `/api` prefix), is namespaced `App\Http\Controllers\Internal\Content`, and is **never** reachable from the public internet: in production the web server rejects `/api/internal/*` from outside, and only the Hermes host may reach it. Locally, Hermes reaches the Laravel dev server through the Docker host gateway (`host.docker.internal`).
+
+JSON over HTTP is trivial to fake in tests, needs no extra SDK, and lets Laravel apply middleware uniformly. MCP or a Hermes-side database driver are rejected because they widen the trusted surface and bypass Laravel's domain actions.
+
+### 2. Auth: one service token per Hermes environment, hashed at rest
+
+- A `hermes_service_tokens` table stores `name`, `token_hash` (SHA-256), `abilities` (JSON), `last_used_at`, `revoked_at`. The plaintext token is shown once at creation and never stored.
+- Requests carry `Authorization: Bearer <token>`. A middleware (`AuthenticateHermes`) resolves it, rejects `revoked_at` tokens, and sets the token's abilities on the request.
+- Abilities are coarse: `content:read`, `content:research`, `content:plan`, `content:draft`. A token missing the ability a tool needs is refused with `403`.
+- Tokens are **independent** of Laravel users and of any AI-provider key. Revoking one stops Hermes instantly while Content Studio keeps working.
+
+### 3. Every call belongs to an agent run
+
+- A `content_agent_runs` table records one Hermes session: `public_id` (ULID, the `agent_run_id` Hermes uses), `brand_code`, `objective`, `status`, `started_at`, `finished_at`, `budget_usd`, `spent_usd`, `tool_call_count`, `trace_summary` (JSON, redacted), `outcome`.
+- A run starts with `POST /internal/content/agent-runs` and ends with `complete_agent_run`. Tool calls that need a run pass its id and are refused unless the run is `RUNNING` and within its budget and call limit.
+- The run is an audit and budget envelope, not a permission grant: being inside a run never adds authority beyond the calling token's abilities.
+
+### 4. Read tools (`content:read`, idempotent)
+
+`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `get_upcoming_business_events`, `find_similar_topics`, `get_weekly_planning_constraints`.
+
+Reads take a brand code plus narrow filters, return only what the operator could already see, and never include secrets, other brands' private data, or raw provider responses.
+
+### 4a. Research: Hermes brings its own search tool
+
+The planning document's original stance was that Hermes uses the platform's own research tool, not its own search key or skill. [ADR-0017](0017-simplified-content-studio-surfaces.md) has since removed the Tavily web-search pipeline, and no active search provider exists. For phase 5 the owner chose the simpler path: **Hermes performs web research itself** with its own search provider (initially Tavily) and its own key, and delivers the results to Laravel only as data.
+
+Consequences of that choice:
+
+- Laravel keeps the research result tables (`content_research_runs`, `content_research_sources`, `content_item_sources`) as the place research lands; they stay populated by `submit_research_source` and `submit_research_summary`, not by a Laravel-side search worker.
+- Web results are untrusted input, exactly like AI copy: URLs pass the existing `UrlPolicy` filter, are canonicalised and de-duplicated on ingestion, and the stored source is metadata plus a bounded summary, never the full page.
+- The egress allowlist in the Hermes runbook must include the research provider (Tavily) alongside the AI provider and Content Studio's internal endpoint. Hermes' search key is its own secret, held in its secret store and never in the Laravel app or `.env`.
+- This re-opens the "search provider" decision recorded as still-open in the planning document. It is resolved here for phase 5 (Hermes-side, Tavily first) and remains reversible: if the owner later prefers a Laravel-owned search provider, only the Hermes configuration and the egress allowlist change, not the ingestion tools.
+
+### 5. Write tools (draft-only, versioned, idempotent)
+
+`submit_research_source`, `submit_research_summary`, `submit_weekly_plan_draft`, `submit_content_brief_draft`, `request_copy_generation`, `submit_revision_draft`, `complete_agent_run`.
+
+Each write:
+
+- Requires `agent_run_id` and an **`Idempotency-Key` header**. A repeated key returns the first stored result instead of writing twice (`content_idempotency_keys`: `key`, `endpoint`, `response`, `created_at`).
+- Requires **`expected_version`** wherever it mutates an existing item or revision; a mismatch returns `409` and changes nothing, so a retry never overwrites a person's edit.
+- Can only create or update **DRAFT** material. `submit_revision_draft` writes a `content_revisions` row and never sets `ready_revision_id`, `approved_revision_id`, or a status past `DRAFT`.
+- Is validated by the same domain validators a human uses (brand rules, image requirements where relevant) and refuses with `422` plus a field map on failure.
+
+### 6. Forbidden, by construction
+
+The API exposes **no** endpoint that approves, marks Ready, publishes, archives, or deletes content/assets, or that changes brand knowledge, campaigns, product facts, or credentials. The ADR-0011 architecture test is extended: no `Internal\Content` route may call `TransitionContentStatus`, `MarkContentReady`, `RecordPublication`, `ArchiveContent`, or any credential or brand-write action.
+
+### 7. Local macOS runtime (Docker Desktop)
+
+- Hermes runs as a pinned-image container via Compose; its data lives in `~/.hermes`, outside the repo. No key in `compose.yaml` or Laravel `.env`; secrets are injected at run time.
+- Hermes calls `http://host.docker.internal:8000/api/internal/content/...` (the `php artisan serve` port) with a local-only token created by `php artisan hermes:token`, which the owner pastes into the Hermes secret store.
+- The internal route group is gated by config `content.hermes.enabled`; when off (the default) every `/api/internal/*` route returns `404`, so a misconfigured or absent Hermes changes nothing.
+- No permanent scheduler and no risky tools in phase 5; runs are started by hand.
+- Outbound network from the container is limited to the AI provider, the research provider (Tavily, per section 4a), and the Content Studio internal endpoint. No other egress.
+
+### 8. Configuration and feature flag
+
+- `config/content.php` gains a `hermes` block: `enabled` and `token_abilities` in phase 1; `max_calls_per_run`, `max_budget_usd_per_run`, and `allowed_tools` arrive with agent runs.
+- The whole integration is off by default. Enabling it is a config change plus a created token, never a code change.
+
+## Alternatives considered
+
+- **Let Hermes query MySQL read-only.** Rejected: bypasses domain validation and audit, and a read credential is hard to keep read-only over time.
+- **MCP server inside Laravel.** Rejected for phase 5: more moving parts and a new protocol dependency before the tool contract is proven; JSON-over-HTTP with faked tests is enough to start.
+- **Reuse the public `/api/v1` surface.** Rejected: those endpoints serve customers and payments; mixing agent tools there would widen the public attack surface and couple Content Studio to the payments API boundary.
+- **One long-lived shared secret with full write access.** Rejected: violates least privilege; per-token abilities and draft-only tools keep the blast radius small.
+
+## Consequences
+
+- New infrastructure: two tables (`hermes_service_tokens`, `content_agent_runs`), one idempotency table (`content_idempotency_keys`), an `AuthenticateHermes` middleware, a `hermes:token` artisan command, and the `Internal\Content` route group behind a config flag.
+- The tools are additive: they create `content_agent_runs`, `content_research_sources`, `content_weekly_plans` (new), and draft `content_revisions` only. They never transition status.
+- Testing stays cheap: each tool is a route that can be faked and asserted against the database, plus an architecture test that the forbidden actions are unreachable from `Internal\Content`.
+- Operational cost: the owner must create and rotate a token, keep the flag off until the local pilot passes, and watch `spent_usd` per run. Turning it off stops Hermes with no data migration.
+- Deferred: image generation, assistant packaging, MCP, scheduling, and any non-draft automation all remain out of scope until this contract is proven in the local pilot.
+
+## Validation
+
+- Unit/feature tests: every read tool returns only the calling brand's data; every write tool is idempotent across duplicate keys; `expected_version` mismatch yields `409`; a token without an ability gets `403`; with the flag off every `/internal/*` route returns `404`.
+- Architecture test: no `Internal\Content` route references the forbidden actions from section 6.
+- Research ingestion: a submitted URL that fails `UrlPolicy`, or a duplicate URL within a run, is rejected or merged; the stored source holds metadata plus a bounded summary and no full page body.
+- Manual local pilot: a hand-started Hermes run reads brand context and submits one research summary and one weekly-plan draft; the operator sees them in Content Studio as draft material and a person still marks Ready and records the post.
