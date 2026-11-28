@@ -61,6 +61,18 @@ final class AgentRunGuard
         return $brand;
     }
 
+    /**
+     * A write (ADR-0019 §5) always runs inside an open run: counted like a read, then returned so the write can name it.
+     *
+     * @return array{brand: ContentBrand, run: ContentAgentRun}
+     */
+    public function enterForWrite(HermesServiceToken $token, string $brandCode, string $runId): array
+    {
+        $brand = $this->enter($token, $brandCode, $runId);
+
+        return ['brand' => $brand, 'run' => ContentAgentRun::query()->where('public_id', $runId)->where('hermes_service_token_id', $token->id)->firstOrFail()];
+    }
+
     /** RUNNING past `expires_at` becomes TIMED_OUT, audited. Call it with the run locked. */
     public function timeOutIfExpired(ContentAgentRun $run): bool
     {

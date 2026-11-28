@@ -17,6 +17,7 @@ import ContentCreateDialog from '@/features/content/ContentCreateDialog.vue';
 import ContentFilterFields from '@/features/content/ContentFilterFields.vue';
 import ContentMonthView from '@/features/content/ContentMonthView.vue';
 import ContentNav from '@/features/content/ContentNav.vue';
+import ContentProposals from '@/features/content/ContentProposals.vue';
 import ContentReminders from '@/features/content/ContentReminders.vue';
 import ContentStatusFilter from '@/features/content/ContentStatusFilter.vue';
 import ContentTable from '@/features/content/ContentTable.vue';
@@ -33,6 +34,7 @@ import type {
     ContentRow,
     ContentStatus,
     PostingReminders,
+    ProposalSummary,
 } from '@/types/content';
 import { Link } from '@inertiajs/vue3';
 import {
@@ -56,6 +58,7 @@ const props = defineProps<{
     month?: ContentMonth;
     list?: Paginated<ContentRow>;
     reminders: PostingReminders;
+    proposals: ProposalSummary[];
     brands: (ContentBrandOption & { id: string })[];
     manageCampaigns: boolean;
     manageThemes: boolean;
@@ -71,7 +74,7 @@ const editingTheme = ref<ContentTheme | null>(null);
 const { apply, applyDebounced, loading, failed } = useUrlFilters(
     () => routes.contentCalendar,
     () => ({ ...props.filters, search: props.filters.view === 'list' ? props.filters.search : null }),
-    ['filters', 'month', 'list', 'reminders'],
+    ['filters', 'month', 'list', 'reminders', 'proposals'],
 );
 
 const search = ref(props.filters.search ?? '');
@@ -147,6 +150,8 @@ function openTheme(brandId: string, theme: ContentTheme | null): void {
         <ContentNav current="calendar" />
 
         <ContentReminders v-if="reminders.total > 0" :reminders="reminders" :all-href="readyListHref" />
+
+        <ContentProposals :proposals="proposals" />
 
         <div class="flex flex-wrap items-center justify-between gap-3">
             <nav aria-label="Tampilan kalender" class="inline-flex h-11 overflow-hidden rounded-md border border-input bg-card">

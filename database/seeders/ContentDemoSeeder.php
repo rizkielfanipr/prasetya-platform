@@ -13,6 +13,9 @@ use App\Domain\Content\Actions\MarkContentReady;
 use App\Domain\Content\Actions\SaveContentRevision;
 use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Actions\UpdateBrandProfile;
+use App\Domain\Content\Hermes\Actions\IssueHermesToken;
+use App\Domain\Content\Hermes\Actions\StartAgentRun;
+use App\Domain\Content\Hermes\Actions\SubmitWeeklyPlan;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentItem;
 use App\Domain\Content\Support\ContentPlan;
@@ -108,5 +111,14 @@ class ContentDemoSeeder extends Seeder
                 app(MarkContentPublished::class)($item, $revision->public_id, CarbonImmutable::now(), null, 'Diposting manual dari akun Instagram brand.', $writer);
             }
         }
+
+        // One Hermes proposal for next week, through the real Hermes actions (ADR-0019 §5), so Usulan Hermes has data.
+        $token = app(IssueHermesToken::class)('hermes-demo', ['content:read', 'content:plan'], $writer)['token'];
+        $run = app(StartAgentRun::class)($token, $brand->code, 'Rencana minggu depan (data contoh)');
+        $next = $monday->addWeek();
+        app(SubmitWeeklyPlan::class)($run, $brand, $writer, $next, 'Edukasi kecepatan website (data contoh)', "Dua posting edukasi untuk pemilik UMKM.\nSatu ajakan konsultasi di akhir minggu.", [], [
+            ['planned_at' => $next->addDay()->setTime(10, 0)->toIso8601String(), 'idea' => "Waktu muat dan pelanggan yang pergi\nBahas hubungan kecepatan website dengan penjualan.", 'theme' => array_key_first($themes), 'rationale' => 'Pertanyaan yang sering masuk lewat DM.'],
+            ['planned_at' => $next->addDays(3)->setTime(10, 0)->toIso8601String(), 'idea' => 'Tiga cara cek kecepatan website sendiri', 'topic' => 'Kecepatan website'],
+        ]);
     }
 }

@@ -17,6 +17,7 @@ enum ApiErrorCode: string
     case RunAlreadyOpen = 'RUN_ALREADY_OPEN';
     case RunLimitReached = 'RUN_LIMIT_REACHED';
     case RunBrandMismatch = 'RUN_BRAND_MISMATCH';
+    case PlanAlreadyProposed = 'PLAN_ALREADY_PROPOSED';
     case InternalError = 'INTERNAL_ERROR';
     case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
     case ApplicationNotFound = 'APPLICATION_NOT_FOUND';

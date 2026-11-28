@@ -24,10 +24,10 @@ arch('content studio never touches orders, payments, packages, or gateways (ADR-
     ->not->toUse(['App\Domain\Orders', 'App\Domain\Payments', 'App\Domain\Packages', 'App\Domain\Customers', 'Illuminate\Support\Facades\Http']);
 
 // ADR-0019 section 6: Hermes can never approve, publish, archive, or change brand knowledge, campaigns, facts, or themes.
-// Phase 2 writes only its own run, so the whole content-write namespace is off limits; phase 3 narrows this to an
-// explicit list when draft writes arrive. Minting, revoking, and cancelling stay operator-only (CLI).
+// Hermes writes only its own rows (runs, research, proposals), never through a content action: every one of those,
+// including accepting or rejecting a proposal, is a person's. Minting, revoking, and cancelling stay operator-only.
 arch('the Hermes surface cannot reach content writes or operator-only actions')
-    ->expect(['App\Http\Controllers\Internal', 'App\Domain\Content\Hermes\Tools', 'App\Domain\Content\Hermes\Support'])
+    ->expect(['App\Http\Controllers\Internal', 'App\Domain\Content\Hermes\Tools', 'App\Domain\Content\Hermes\Support', 'App\Domain\Content\Hermes\Actions'])
     ->not->toUse([
         'App\Domain\Content\Actions',
         'App\Domain\Content\Hermes\Actions\IssueHermesToken',

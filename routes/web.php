@@ -13,6 +13,7 @@ use App\Http\Controllers\BackOffice\Content\ContentInsightController;
 use App\Http\Controllers\BackOffice\Content\ContentItemController;
 use App\Http\Controllers\BackOffice\Content\ContentItemEvidenceController;
 use App\Http\Controllers\BackOffice\Content\ContentPostingController;
+use App\Http\Controllers\BackOffice\Content\ContentProposalController;
 use App\Http\Controllers\BackOffice\Content\ContentResearchController;
 use App\Http\Controllers\BackOffice\DashboardController;
 use App\Http\Controllers\BackOffice\GatewayLogController;
@@ -78,6 +79,14 @@ Route::middleware('auth')->group(function (): void {
     // Evidence sheets of the detail page (ADR-0013): read-only JSON, loaded when a person opens the sheet.
     Route::get('content/items/{item:public_id}/history', [ContentItemEvidenceController::class, 'history'])->name('content.items.history');
     Route::get('content/items/{item:public_id}/activity', [ContentItemEvidenceController::class, 'activity'])->name('content.items.activity');
+
+    // Usulan Hermes (ADR-0019 §5): a person reviews a weekly plan proposal; only an accepted entry becomes a Draft.
+    Route::get('content/proposals/{plan:public_id}', [ContentProposalController::class, 'show'])->name('content.proposals.show');
+    Route::post('content/proposals/{plan:public_id}/reject', [ContentProposalController::class, 'rejectRemaining'])->name('content.proposals.reject');
+    Route::scopeBindings()->prefix('content/proposals/{plan:public_id}/entries/{entry:public_id}')->name('content.proposals.entries.')->group(function (): void {
+        Route::post('accept', [ContentProposalController::class, 'accept'])->name('accept');
+        Route::post('reject', [ContentProposalController::class, 'reject'])->name('reject');
+    });
 
     // AI copy drafts (ADR-0011, phase 3). Off unless configured; the result is always a draft revision.
     Route::post('content/items/{item:public_id}/generate', [ContentAiController::class, 'generate'])->middleware('throttle:20,1')->name('content.items.generate');

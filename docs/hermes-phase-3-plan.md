@@ -1,7 +1,9 @@
 # Hermes integration — Phase 3 implementation plan
 
-- Status: Accepted. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28; ADR-0019 §5, §6, and Consequences are amended to match.
+- Status: 3a implemented; 3b next. The owner took every recommendation in [Decisions needed](#decisions-needed) on 2026-11-28; ADR-0019 §5, §6, and Consequences are amended to match.
 - Date: 2026-11-28
+
+> **3a as built** (differs from the plan below): *Usulan Hermes* is a section above the Kalender listing every open proposal (at most 10), whatever month is shown, rather than a badge on a week of the grid; its sheet stays open after the last decision. **Tolak semua sisa** rejects every pending entry at once. Minting a token with a write ability but no `--actor` is refused, because such a token could never write. Accepting and rejecting are person actions in `App\Domain\Content\Actions` (`AcceptPlanEntry`, `RejectPlanEntry`), the namespace the architecture test forbids to every Hermes class. `submit_research` reports dropped URLs on its first response only. A second open proposal gets 409 `PLAN_ALREADY_PROPOSED`. The local and e2e demo data include one proposal, made through the real Hermes actions.
 - Depends on: [ADR-0019](decisions/0019-hermes-internal-tool-api.md), [phase 2](hermes-phase-2-plan.md) (#13)
 - Related: [ADR-0012](decisions/0012-simplified-content-studio-workflow.md), [`content-studio-simplification-plan.md`](content-studio-simplification-plan.md) (Fase 5, weekly AI planner), [`content-studio-ai-planning-plan.md`](content-studio-ai-planning-plan.md) (Fase 5)
 
