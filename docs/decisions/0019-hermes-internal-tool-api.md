@@ -26,6 +26,8 @@ Hermes calls a set of `POST /api/internal/content/...` endpoints that each retur
 
 JSON over HTTP is trivial to fake in tests, needs no extra SDK, and lets Laravel apply middleware uniformly. MCP or a Hermes-side database driver are rejected because they widen the trusted surface and bypass Laravel's domain actions.
 
+**Amended 2026-11-28 (phase 4, see [`../hermes-phase-4-plan.md`](../hermes-phase-4-plan.md)):** Hermes Agent takes custom tools only over MCP. Laravel's contract stays JSON over HTTP, and the rejection of an MCP server *inside Laravel* stands. On the Hermes side, a thin **MCP stdio adapter** (`deploy/hermes/bridge/`, standard library only, mounted read-only into the container) mirrors the Laravel tools one to one and forwards each call with the bearer token. It holds no rule and adds no authority; everything stays enforced server-side. It derives `Idempotency-Key` from the agent run, the tool, and a hash of the arguments, so a model retrying the same call replays instead of writing twice. Hermes skills calling `curl` are rejected: they need Hermes' terminal tool.
+
 ### 2. Auth: one service token per Hermes environment, hashed at rest
 
 - A `hermes_service_tokens` table stores `name`, `token_hash` (SHA-256), `abilities` (JSON), `last_used_at`, `revoked_at`. The plaintext token is shown once at creation and never stored.
@@ -91,7 +93,12 @@ The API exposes **no** endpoint that approves, marks Ready, publishes, archives,
 - Hermes calls `http://host.docker.internal:8000/api/internal/content/...` (the `php artisan serve` port) with a local-only token created by `php artisan hermes:token`, which the owner pastes into the Hermes secret store.
 - The internal route group is gated by config `content.hermes.enabled`; when off (the default) every `/api/internal/*` route returns `404`, so a misconfigured or absent Hermes changes nothing.
 - No permanent scheduler and no risky tools in phase 5; runs are started by hand.
-- Outbound network from the container is limited to the AI provider, the research provider (Tavily, per section 4a), and the Content Studio internal endpoint. No other egress.
+- **Amended 2026-11-28 (phase 4):**
+  - The image is pinned by `X.Y.Z` tag *and* digest. The container publishes no port (gateway, dashboard, or webapp), runs non-root with `no-new-privileges` and all capabilities dropped, has CPU and memory limits, and mounts only `~/.hermes` and the adapter, read-only.
+  - Of Hermes' built-in tools only web search (Tavily) stays. Terminal, file, code execution, browser, messaging, and memory are disabled, because Laravel is the source of truth.
+  - Hermes uses its own model key, separate from Laravel's `CONTENT_TEXT_API_KEY` and capped at the provider, and its own Tavily key. The owner types both into Hermes' setup.
+  - Installing Docker Desktop, pulling images, and creating keys each need the owner's explicit approval.
+- Outbound network from the container is limited to the AI provider, the research provider (Tavily, per section 4a), and the Content Studio internal endpoint. Locally this is enforced, not trusted: Hermes sits on an `internal` Compose network whose only exit is a pinned allowlisting proxy (amended 2026-11-28, phase 4). No other egress.
 
 ### 8. Configuration and feature flag
 
