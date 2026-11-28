@@ -18,6 +18,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class AuthenticateHermes
 {
+    /** Request attribute that carries the authenticated HermesServiceToken to the controllers. */
+    public const string TOKEN = 'hermes_token';
+
+    public static function token(Request $request): HermesServiceToken
+    {
+        $token = $request->attributes->get(self::TOKEN);
+        assert($token instanceof HermesServiceToken);
+
+        return $token;
+    }
+
     public function handle(Request $request, Closure $next, string $ability): Response
     {
         if (! config('content.hermes.enabled')) {
@@ -36,6 +47,7 @@ final class AuthenticateHermes
         }
 
         $token->forceFill(['last_used_at' => now()])->saveQuietly();
+        $request->attributes->set(self::TOKEN, $token);
 
         return $next($request);
     }

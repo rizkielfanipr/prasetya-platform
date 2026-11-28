@@ -13,6 +13,10 @@ enum ApiErrorCode: string
     case OriginNotAllowed = 'ORIGIN_NOT_ALLOWED';
     case Unauthenticated = 'UNAUTHENTICATED';
     case Forbidden = 'FORBIDDEN';
+    case RunNotOpen = 'RUN_NOT_OPEN';
+    case RunAlreadyOpen = 'RUN_ALREADY_OPEN';
+    case RunLimitReached = 'RUN_LIMIT_REACHED';
+    case RunBrandMismatch = 'RUN_BRAND_MISMATCH';
     case InternalError = 'INTERNAL_ERROR';
     case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
     case ApplicationNotFound = 'APPLICATION_NOT_FOUND';

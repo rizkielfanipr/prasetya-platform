@@ -35,13 +35,16 @@ JSON over HTTP is trivial to fake in tests, needs no extra SDK, and lets Laravel
 
 ### 3. Every call belongs to an agent run
 
-- A `content_agent_runs` table records one Hermes session: `public_id` (ULID, the `agent_run_id` Hermes uses), `brand_code`, `objective`, `status`, `started_at`, `finished_at`, `budget_usd`, `spent_usd`, `tool_call_count`, `trace_summary` (JSON, redacted), `outcome`.
-- A run starts with `POST /internal/content/agent-runs` and ends with `complete_agent_run`. Tool calls that need a run pass its id and are refused unless the run is `RUNNING` and within its budget and call limit.
-- The run is an audit and budget envelope, not a permission grant: being inside a run never adds authority beyond the calling token's abilities.
+- A `content_agent_runs` table records one Hermes session: `public_id` (ULID, the `agent_run_id` Hermes uses), brand, `objective`, `status`, `started_at`, `finished_at`, `tool_call_count`, `max_tool_calls`, `expires_at`, `spent_usd`, `trace_summary` (JSON, redacted, at most 4 KB), `outcome`. Runs are kept indefinitely for now; pruning is decided together with research-snapshot retention.
+- A run starts with `POST /api/internal/content/agent-runs` and ends with `complete_agent_run`. Tool calls that need a run pass its id and are refused unless the run is `RUNNING`, belongs to the same token and brand, is not past `expires_at`, and is under its call limit.
+- **No cost limit (amended 2026-11-28).** The owner decided on 2026-11-08 that the application sets no cost limit; spend is capped at the provider. Hermes' model calls happen inside Hermes, where Laravel cannot measure them. So the limits are technical only (tool calls and duration), and `spent_usd` is what Hermes reports on completion, stored for visibility and never enforced.
+- The run is an audit and limit envelope, not a permission grant: being inside a run never adds authority beyond the calling token's abilities.
 
 ### 4. Read tools (`content:read`, idempotent)
 
-`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `get_upcoming_business_events`, `find_similar_topics`, `get_weekly_planning_constraints`.
+`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `find_similar_topics`, `get_weekly_planning_constraints`.
+
+`get_upcoming_business_events` is **deferred (amended 2026-11-28)**: no table holds business events, and `get_active_campaigns` already returns upcoming campaigns, the only dated pushes the platform knows. A calendar of events would need its own ADR. `find_similar_topics` is deterministic (normalized topic or title match), the same kind of check as the rule check's topic spacing; embeddings may attach later without changing the contract.
 
 Reads take a brand code plus narrow filters, return only what the operator could already see, and never include secrets, other brands' private data, or raw provider responses.
 
@@ -62,7 +65,7 @@ Consequences of that choice:
 
 Each write:
 
-- Requires `agent_run_id` and an **`Idempotency-Key` header**. A repeated key returns the first stored result instead of writing twice (`content_idempotency_keys`: `key`, `endpoint`, `response`, `created_at`).
+- Requires `agent_run_id` and an **`Idempotency-Key` header**. A repeated key returns the first stored result instead of writing twice, through the existing `IdempotencyGate` and `idempotency_keys` table with a `hermes.*` scope (amended 2026-11-28: no separate table).
 - Requires **`expected_version`** wherever it mutates an existing item or revision; a mismatch returns `409` and changes nothing, so a retry never overwrites a person's edit.
 - Can only create or update **DRAFT** material. `submit_revision_draft` writes a `content_revisions` row and never sets `ready_revision_id`, `approved_revision_id`, or a status past `DRAFT`.
 - Is validated by the same domain validators a human uses (brand rules, image requirements where relevant) and refuses with `422` plus a field map on failure.
@@ -81,7 +84,7 @@ The API exposes **no** endpoint that approves, marks Ready, publishes, archives,
 
 ### 8. Configuration and feature flag
 
-- `config/content.php` gains a `hermes` block: `enabled` and `token_abilities` in phase 1; `max_calls_per_run`, `max_budget_usd_per_run`, and `allowed_tools` arrive with agent runs.
+- `config/content.php` gains a `hermes` block: `enabled` and `token_abilities` in phase 1; `max_tool_calls_per_run` and `max_run_minutes` with agent runs in phase 2. There is no budget key (section 3) and no `allowed_tools`: the route list is the allowlist.
 - The whole integration is off by default. Enabling it is a config change plus a created token, never a code change.
 
 ## Alternatives considered
@@ -93,10 +96,10 @@ The API exposes **no** endpoint that approves, marks Ready, publishes, archives,
 
 ## Consequences
 
-- New infrastructure: two tables (`hermes_service_tokens`, `content_agent_runs`), one idempotency table (`content_idempotency_keys`), an `AuthenticateHermes` middleware, a `hermes:token` artisan command, and the `Internal\Content` route group behind a config flag.
+- New infrastructure: two tables (`hermes_service_tokens`, `content_agent_runs`), a `hermes.*` scope in the existing `idempotency_keys`, an `AuthenticateHermes` middleware, a `hermes:token` artisan command, and the `Internal\Content` route group behind a config flag.
 - The tools are additive: they create `content_agent_runs`, `content_research_sources`, `content_weekly_plans` (new), and draft `content_revisions` only. They never transition status.
 - Testing stays cheap: each tool is a route that can be faked and asserted against the database, plus an architecture test that the forbidden actions are unreachable from `Internal\Content`.
-- Operational cost: the owner must create and rotate a token, keep the flag off until the local pilot passes, and watch `spent_usd` per run. Turning it off stops Hermes with no data migration.
+- Operational cost: the owner must create and rotate a token, keep the flag off until the local pilot passes, and watch spend at the provider (`spent_usd` per run is informational). Turning it off stops Hermes with no data migration.
 - Deferred: image generation, assistant packaging, MCP, scheduling, and any non-draft automation all remain out of scope until this contract is proven in the local pilot.
 
 ## Validation

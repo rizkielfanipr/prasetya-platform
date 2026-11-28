@@ -15,8 +15,10 @@ use App\Domain\Content\Ai\CopyModels;
 use App\Domain\Content\Ai\CopyPromptBuilder;
 use App\Domain\Content\Contracts\CopyGenerator;
 use App\Domain\Content\Exceptions\ContentActionRefused;
+use App\Domain\Content\Hermes\Actions\CancelAgentRun;
 use App\Domain\Content\Hermes\Actions\IssueHermesToken;
 use App\Domain\Content\Hermes\Actions\RevokeHermesToken;
+use App\Domain\Content\Hermes\Models\ContentAgentRun;
 use App\Domain\Content\Migration\ContentStatusAudit;
 use App\Domain\Content\Migration\LegacyStatusMap;
 use App\Domain\Content\Models\ContentBrand;
@@ -309,6 +311,35 @@ Artisan::command('hermes:token {name? : e.g. hermes-local-macos} {--abilities=co
 
     return Command::SUCCESS;
 })->purpose('Mint or revoke a Hermes service token');
+
+// Hermes agent runs (ADR-0019 §3): list the latest, or stop one. A cancelled run refuses its next tool call.
+Artisan::command('hermes:runs {--cancel= : Public id of the run to stop} {--limit=20}', function (CancelAgentRun $cancelRun): int {
+    $cancelId = (string) $this->option('cancel');
+    if ($cancelId !== '') {
+        if (! $cancelRun($cancelId)) {
+            $this->error('Run tidak ditemukan atau tidak sedang berjalan.');
+
+            return Command::FAILURE;
+        }
+        $this->info("Run {$cancelId} dibatalkan.");
+
+        return Command::SUCCESS;
+    }
+
+    $timezone = (string) config('platform.business_timezone');
+    $this->table(['Run', 'Brand', 'Status', 'Panggilan', 'Mulai', 'Selesai'], ContentAgentRun::query()->with('brand')->latest('id')->limit((int) $this->option('limit'))->get()
+        ->map(static fn (ContentAgentRun $run): array => [
+            $run->public_id,
+            $run->brand->code,
+            // Shown as it will be recorded on its next call; listing changes nothing.
+            $run->status === ContentAgentRun::RUNNING && ! $run->isOpen() ? 'TIMED_OUT' : $run->status,
+            "{$run->tool_call_count}/{$run->max_tool_calls}",
+            $run->started_at->setTimezone($timezone)->format('Y-m-d H:i'),
+            $run->finished_at?->setTimezone($timezone)->format('Y-m-d H:i') ?? '-',
+        ])->all());
+
+    return Command::SUCCESS;
+})->purpose('List Hermes agent runs or cancel one');
 
 Schedule::command('platform:expire-stale')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('platform:prune-idempotency')->daily();

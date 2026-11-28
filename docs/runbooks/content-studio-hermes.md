@@ -20,14 +20,15 @@ Content Studio works without any AI service. This runbook will hold the steps to
   - Its secrets are separate from Laravel's, with the least permissions.
 - **Fallback:** to stop Hermes, stop the container and revoke its service token. Content Studio keeps working manually. Keep the volume for investigation until a retention decision allows deleting it.
 
-## Laravel side: ready for the local pilot (ADR-0019 phase 1)
+## Laravel side: ready for the local pilot (ADR-0019 phases 1–2)
 
-The read tools exist; Hermes itself is still not installed. To let a local Hermes read one brand:
+Agent runs and the eight read tools exist ([`../api/README.md`](../api/README.md#internal-hermes-tools-not-public)); Hermes itself is still not installed. To let a local Hermes read one brand:
 
-1. In the local `.env` only: `CONTENT_HERMES_ENABLED=true`, then `php artisan config:clear`.
+1. In the local `.env` only: `CONTENT_HERMES_ENABLED=true` (optionally `CONTENT_HERMES_MAX_TOOL_CALLS`, default 60, and `CONTENT_HERMES_MAX_RUN_MINUTES`, default 30), then `php artisan config:clear`.
 2. `php artisan hermes:token hermes-local-macos` (default ability `content:read`). Paste the printed token into Hermes' secret store at once; it is shown only this time.
-3. Hermes calls `POST http://host.docker.internal:8000/api/internal/content/tools/get_brand_profile` (or `get_content_rules`) with `Authorization: Bearer <token>` and `{"brand_code": "WEBWORKS"}`.
-4. To stop Hermes: `php artisan hermes:token --revoke=<public id>` (the part before the dot), or set the flag back to `false`.
+3. Hermes opens a run: `POST http://host.docker.internal:8000/api/internal/content/agent-runs` with `Authorization: Bearer <token>`, an `Idempotency-Key` header, and `{"brand_code": "WEBWORKS", "objective": "…"}`.
+4. It calls the tools under `/api/internal/content/tools/` with `brand_code` and the `agent_run_id`, then closes the run with `complete_agent_run`.
+5. Watch runs with `php artisan hermes:runs`. Stop one with `php artisan hermes:runs --cancel=<agent_run_id>`, stop the token with `php artisan hermes:token --revoke=<public id>` (the part before the dot), or stop everything by setting the flag back to `false`.
 
 ## To be written in phase 5
 

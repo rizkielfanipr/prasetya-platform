@@ -70,13 +70,23 @@ A reference can read the order, so the response leaves out customer contact deta
 
 `POST /api/internal/content/tools/{tool}` serves Hermes only ([ADR-0019](../decisions/0019-hermes-internal-tool-api.md)) and is not in `openapi.yaml`. Every route is 404 unless `CONTENT_HERMES_ENABLED=true`; production must also block `/api/internal/*` at the web server. Auth is `Authorization: Bearer <token>` from `php artisan hermes:token`; a bad or revoked token is 401 `UNAUTHENTICATED`, a token without the tool's ability is 403 `FORBIDDEN`. 60 calls per minute per IP.
 
-| Tool | Ability | Body | `data` |
-|---|---|---|---|
-| `get_brand_profile` | `content:read` | `{"brand_code": "WEBWORKS"}` | `brand {code, name}`, `profile_version`, `audience`, `voice`, `visual_guidance`, `knowledge {version, text}` or null, active `themes [{name, description}]` |
-| `get_content_rules` | `content:read` | `{"brand_code": "WEBWORKS"}` | `brand_code`, `version` (null before the first rules), term/claim/CTA/hashtag/example lists, caption and hashtag limits, `topic_repeat_days` |
+Every read takes `brand_code` and an optional `agent_run_id`, and needs `content:read`. Dates are business-time (WIB) `YYYY-MM-DD`; timestamps are UTC ISO 8601. No output names a person.
 
-An unknown or inactive brand is 404. Phase 1 has no write tool.
+| Tool | Extra body | `data` |
+|---|---|---|
+| `get_brand_profile` | | `brand {code, name}`, `profile_version`, `audience`, `voice`, `visual_guidance`, `knowledge {version, text}` or null, active `themes [{name, description}]` |
+| `get_content_rules` | | `brand_code`, `version` (null before the first rules), term/claim/CTA/hashtag/example lists, caption and hashtag limits, `topic_repeat_days` |
+| `get_active_campaigns` | `ahead_days` (0–90, default 30) | `campaigns [{name, objective, starts_on, ends_on, period}]`, running or starting within `ahead_days`, at most 50 |
+| `get_approved_product_facts` | `category`, `on` (default today) | `on`, `facts [{category, statement, source, campaign, valid_until}]` usable on that day, at most 100, `truncated` |
+| `get_recent_content` | `days` (1–90, default 30), `include_archived` | `items [{id, title, topic, theme, campaign, status, planned_at, published_at, caption_excerpt}]`, planned since `days` ago, newest first, at most 50; excerpts at most 300 characters |
+| `get_content_performance` | `days` (30 or 90) | The Insight summary as is: `window`, `totals`, `byTheme`, `byCampaign`, `byTopic`, `top`, `missing` |
+| `find_similar_topics` | `topic` (2–200 characters), `days` (1–365, default the brand's `topic_repeat_days`, else 60) | `topic`, `days`, `items [{id, title, topic, planned_at, status, match}]` whose topic or title contains the topic, at most 20 |
+| `get_weekly_planning_constraints` | `week_start` (a Monday) | `week {start, end}`, `planned`, `campaigns_running`, `themes`, `topic_repeat_days`, `recent_topics`. No post quota |
+
+**Agent runs** ([ADR-0019 §3](../decisions/0019-hermes-internal-tool-api.md)). `POST /api/internal/content/agent-runs` with `{"brand_code", "objective"}` and an `Idempotency-Key` header opens a run (201; a replay returns the same run with `meta.idempotentReplay: true`). It returns `agent_run_id`, `status`, `tool_call_count`, `max_tool_calls`, and `expires_at`. A token has one open run at a time (409 `RUN_ALREADY_OPEN`). Inside a run, every read is counted: another token's or a closed run is 409 `RUN_NOT_OPEN`, another brand's is 403 `RUN_BRAND_MISMATCH`, and the call over the limit is 429 `RUN_LIMIT_REACHED`. A run past `expires_at` becomes `TIMED_OUT` on its next call. `POST /api/internal/content/tools/complete_agent_run` with `agent_run_id`, `result` (`COMPLETED` or `FAILED`), and optionally `outcome`, `spent_usd` (stored, never enforced), and `trace_summary` (tool name → calls only) closes it; a repeat returns the final state unchanged.
+
+An unknown or inactive brand is 404. No tool writes content.
 
 ## Error codes
 
-`VALIDATION_FAILED`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `UNAUTHENTICATED` and `FORBIDDEN` (internal Hermes tools only), `INTERNAL_ERROR`, `APPLICATION_NOT_FOUND`, `PACKAGE_NOT_FOUND`, `PACKAGE_INACTIVE`, `PACKAGE_APPLICATION_MISMATCH`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS`, `ORDER_NOT_PAYABLE`, `ORDER_ALREADY_PAID`, `CHECKOUT_IN_PROGRESS`, `GATEWAY_UNAVAILABLE`, `WEBHOOK_REJECTED`.
+`VALIDATION_FAILED`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `UNAUTHENTICATED`, `FORBIDDEN`, `RUN_NOT_OPEN`, `RUN_ALREADY_OPEN`, `RUN_BRAND_MISMATCH`, and `RUN_LIMIT_REACHED` (internal Hermes tools only), `INTERNAL_ERROR`, `APPLICATION_NOT_FOUND`, `PACKAGE_NOT_FOUND`, `PACKAGE_INACTIVE`, `PACKAGE_APPLICATION_MISMATCH`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS`, `ORDER_NOT_PAYABLE`, `ORDER_ALREADY_PAID`, `CHECKOUT_IN_PROGRESS`, `GATEWAY_UNAVAILABLE`, `WEBHOOK_REJECTED`.

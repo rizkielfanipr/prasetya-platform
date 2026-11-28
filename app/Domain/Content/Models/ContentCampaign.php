@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Content\Models;
 
 use App\Domain\Content\Enums\CampaignPriority;
+use App\Support\BusinessTime;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -49,6 +50,18 @@ class ContentCampaign extends Model
         $date = $day->toDateString();
 
         return $date >= $this->starts_on->toDateString() && $date <= $this->ends_on->toDateString();
+    }
+
+    /** `upcoming`, `running`, or `ended`, from the period in business time (ADR-0012); `is_active` is legacy. */
+    public function period(): string
+    {
+        $today = BusinessTime::today();
+
+        return match (true) {
+            $this->starts_on->toDateString() > $today => 'upcoming',
+            $this->ends_on->toDateString() < $today => 'ended',
+            default => 'running',
+        };
     }
 
     protected function casts(): array

@@ -59,6 +59,9 @@ return [
     'hermes' => [
         'enabled' => (bool) env('CONTENT_HERMES_ENABLED', false),
         'token_abilities' => ['content:read', 'content:research', 'content:plan', 'content:draft'],
+        // Technical limits per agent run, copied onto the run at start. There is no cost limit (ADR-0019 §3).
+        'max_tool_calls_per_run' => (int) env('CONTENT_HERMES_MAX_TOOL_CALLS', 60),
+        'max_run_minutes' => (int) env('CONTENT_HERMES_MAX_RUN_MINUTES', 30),
     ],
     // Manual sources: the server fetches a page title only within these limits.
     'reader' => [
