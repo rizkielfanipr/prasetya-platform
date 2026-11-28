@@ -82,7 +82,7 @@ const label = 'text-[11px] font-extrabold tracking-[0.07em] text-muted-foregroun
             </p>
         </section>
 
-        <section v-if="status.models.length > 1" aria-labelledby="ai-model-heading" class="border-t border-border pt-4">
+        <section v-if="status.models.length > 1" aria-labelledby="ai-model-heading" class="border-t border-border-strong pt-4">
             <h2 id="ai-model-heading" class="text-sm font-extrabold">Model untuk draft berikutnya</h2>
             <form class="mt-3 flex flex-wrap items-end gap-3" aria-labelledby="ai-model-heading" @submit.prevent="saveModel">
                 <div class="flex min-w-60 flex-col gap-1.5">
@@ -105,7 +105,7 @@ const label = 'text-[11px] font-extrabold tracking-[0.07em] text-muted-foregroun
             </p>
         </section>
 
-        <section aria-labelledby="ai-evaluation-heading" class="border-t border-border pt-4">
+        <section aria-labelledby="ai-evaluation-heading" class="border-t border-border-strong pt-4">
             <h2 id="ai-evaluation-heading" class="text-sm font-extrabold">Hasil per model</h2>
             <p class="mt-0.5 text-[13px] text-muted-foreground">Berapa draft AI per model dan versi prompt yang akhirnya ditandai Ready.</p>
             <EmptyState v-if="evaluation.length === 0" class="mt-3" title="Belum ada draft AI" />
@@ -128,7 +128,7 @@ const label = 'text-[11px] font-extrabold tracking-[0.07em] text-muted-foregroun
             </ul>
         </section>
 
-        <section aria-labelledby="ai-runs-heading" class="border-t border-border pt-4">
+        <section aria-labelledby="ai-runs-heading" class="border-t border-border-strong pt-4">
             <h2 id="ai-runs-heading" class="text-sm font-extrabold">Riwayat draft AI</h2>
             <p class="mt-0.5 mb-3 text-[13px] text-muted-foreground">30 terakhir. Prompt dan jawaban mentah provider tidak disimpan.</p>
             <DataTable caption="Riwayat draft AI" :columns="columns" :rows="runs" :row-key="(row) => row.id">

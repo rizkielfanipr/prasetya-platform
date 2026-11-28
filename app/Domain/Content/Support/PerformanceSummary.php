@@ -24,7 +24,7 @@ final class PerformanceSummary
      * @return array{
      *     window: array{days: int, from: string},
      *     totals: array{posts: int, measured: int, reach: int, avgReach: int|null, avgEngagement: float|null, saves: int},
-     *     byPillar: list<array<string, mixed>>, byCampaign: list<array<string, mixed>>, byTopic: list<array<string, mixed>>,
+     *     byTheme: list<array<string, mixed>>, byCampaign: list<array<string, mixed>>, byTopic: list<array<string, mixed>>,
      *     top: list<array<string, mixed>>, missing: list<array<string, mixed>>
      * }
      */
@@ -35,7 +35,7 @@ final class PerformanceSummary
             ->where('status', ContentStatus::Published)
             ->when($brandId !== null, static fn ($q) => $q->where('content_brand_id', $brandId))
             ->whereHas('publication', static fn ($q) => $q->where('published_at', '>=', $from))
-            ->with(['pillar', 'campaign', 'publication', 'activeRevision'])
+            ->with(['theme', 'campaign', 'publication', 'activeRevision'])
             ->get();
         $latest = ContentInsightSnapshot::query()
             ->whereIn('content_item_id', $items->pluck('id'))
@@ -62,7 +62,7 @@ final class PerformanceSummary
                 'avgEngagement' => $this->avgEngagement($measured),
                 'saves' => (int) $measured->sum(static fn (array $r): int => (int) $r['snapshot']->saves),
             ],
-            'byPillar' => $this->group($measured, static fn (ContentItem $i): ?string => $i->pillar?->name),
+            'byTheme' => $this->group($measured, static fn (ContentItem $i): ?string => $i->theme?->name),
             'byCampaign' => $this->group($measured, static fn (ContentItem $i): ?string => $i->campaign?->name),
             'byTopic' => array_slice($this->group($measured, static fn (ContentItem $i): ?string => $i->topic === null ? null : mb_strtolower(trim($i->topic))), 0, 10),
             'top' => $measured
@@ -71,7 +71,7 @@ final class PerformanceSummary
                 ->map(static fn (array $r): array => [
                     'id' => $r['item']->public_id,
                     'title' => $r['item']->title,
-                    'pillar' => $r['item']->pillar?->name,
+                    'theme' => $r['item']->theme?->name,
                     'topic' => $r['item']->topic,
                     'publishedAt' => $r['item']->publication?->published_at->toIso8601ZuluString(),
                     'reach' => $r['snapshot']->reach,

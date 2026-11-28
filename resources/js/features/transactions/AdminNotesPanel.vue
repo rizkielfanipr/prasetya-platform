@@ -17,7 +17,7 @@ function submit(): void {
 </script>
 
 <template>
-    <section aria-labelledby="notes-heading" class="border-t border-border pt-4">
+    <section aria-labelledby="notes-heading" class="border-t border-border-strong pt-4">
         <h2 id="notes-heading" class="text-sm font-extrabold">Catatan Admin</h2>
         <form class="mt-3 space-y-3" @submit.prevent="submit">
             <FormField id="note" v-slot="{ describedBy, invalid }" label="Tambah catatan" :error="form.errors.body">

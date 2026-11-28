@@ -94,7 +94,7 @@ test('one person takes an idea to a posted post, with AI and without opening any
     await expect(history.getByRole('list', { name: 'Riwayat audit' })).toContainText('Ditandai sudah diposting');
 });
 
-test('earlier creative details stay read-only under the brief, a pillar is added by name, and an error moves focus to its field', async ({ page }) => {
+test('earlier creative details stay read-only under the brief, a theme is added by name, and an error moves focus to its field', async ({ page }) => {
     await login(page, USERS.admin);
     await openContent(page, 'Checklist sebelum meluncurkan website');
 
@@ -103,8 +103,8 @@ test('earlier creative details stay read-only under the brief, a pillar is added
     await expect(page.getByRole('menuitem', { name: 'Detail kreatif' })).toHaveCount(0);
 
     const plan = await openDetailSurface(page, 'Ubah rencana');
-    await plan.getByLabel('Pilar').selectOption({ label: 'Pilar baru…' });
-    await plan.getByLabel('Nama pilar baru').fill('Di balik layar');
+    await plan.getByLabel('Tema').selectOption({ label: 'Tema baru…' });
+    await plan.getByLabel('Nama tema baru').fill('Di balik layar');
     await plan.getByRole('button', { name: 'Simpan rencana' }).click();
     await expect(page.getByText('Rencana konten diperbarui.')).toBeVisible();
 

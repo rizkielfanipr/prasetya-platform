@@ -34,7 +34,7 @@ MySQL 8. All timestamps UTC. Money is unsigned integer rupiah. `public_id` is a 
 | `content_brand_knowledge_versions` | One free-text Brand Knowledge document per saved version | Append-only; unique (`content_brand_id`, `version`). `source_text`, author, and creation time. `content_brands.current_knowledge_version_id` points at the active version. Saving identical text is refused |
 | `content_brand_knowledge_chunks` | Retrieval units derived from one knowledge version | Ordered by `position`, maximum 100 per version and approximately 1,200 characters per chunk. The final Markdown section `Informasi yang Perlu Dikonfirmasi` remains in `source_text` but is deliberately omitted here. The first implementation performs deterministic keyword ranking; this row is the future attachment point for an embedding without changing the source document |
 | `content_brand_knowledge_assists` | Operational records for the Brand Knowledge AI interview | Brand, requester, provider/model, status, prompt version, token usage, estimated cost, latency, safe error, and timestamps. Questionnaire answers and raw provider output are not stored |
-| `content_pillars` | Recurring themes of a brand | Unique (`content_brand_id`, `name`). Description, `target_share` (percent of a week's posts; active pillars total at most 100), `is_active` |
+| `content_themes` | Labels a brand groups its posts under | Unique (`content_brand_id`, `name`). Description and `is_active`. A theme is a label, never a target: `target_share` was removed and active themes need not sum to 100 (ADR-0018). Renamed from `content_pillars` |
 | `content_campaigns` | Time-boxed pushes | Name, objective, `starts_on`/`ends_on` (business-time days, inclusive). Whether one runs is derived from the period in WIB (ADR-0012); only running campaigns are accepted for a new item. `priority` (`HIGH`, `NORMAL`, `LOW`) and `is_active` are legacy: defaulted to `NORMAL` and true, kept unchanged when not sent, and a manual `false` still hides a campaign |
 | `content_facts` | Approved Knowledge Base entries content may state | Controlled `category` (`GENERAL`, `SERVICE`, `PRICE`, `PROCESS`, `ADVANTAGE`, `FAQ`, `PROMO`, `POLICY`, `EVIDENCE`), statement, source, optional campaign, optional `valid_until`. Existing rows migrate as `GENERAL`. The statement and category never change; correction retires it (`retired_at`, by, reason) and adds a new entry |
 | `content_research_runs` | One web search (phase 4) | Brand, item, query, status, provider, kept and dropped counts, the sources it returned, search calls, estimated `cost_usd`, latency, safe error |
@@ -44,7 +44,7 @@ MySQL 8. All timestamps UTC. Money is unsigned integer rupiah. `public_id` is a 
 | `content_ai_settings` | Choices made in Pengaturan AI | Key and value, e.g. `copy_model`: one of the models the server lists in `CONTENT_TEXT_MODELS`. Never a key or secret |
 | `content_generation_runs` | One AI copy generation (phase 3) | Item, base revision, result revision, requester, requested fields, status (`QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `DISCARDED`), provider, model, prompt version, input and output tokens, estimated `cost_usd`, latency, attempts, safe error code and message, provider request id. Phase 6: the writer's `instruction`, `used_review_note`, and people's `feedback` (`USEFUL`, `NOT_USEFUL`) with reason, author, and time. No prompt or raw response is stored |
 
-Phase 2 also adds `content_items.content_pillar_id`, `content_campaign_id`, and `topic` (nullable plan details), and `content_revisions.brand_profile_id`: the rules version a revision met when it was submitted. Phase 3 adds `content_revisions.generation_run_id` on revisions AI drafted.
+Phase 2 also adds `content_items.content_theme_id` (renamed from `content_pillar_id`, ADR-0018), `content_campaign_id`, and `topic` (nullable plan details), and `content_revisions.brand_profile_id`: the rules version a revision met when it was submitted. Phase 3 adds `content_revisions.generation_run_id` on revisions AI drafted.
 
 ### Content item lifecycle (ADR-0012)
 
@@ -82,7 +82,7 @@ The user-facing Brand screen stores one free-text document. It is not model trai
 | A price (`Rp …`) that no usable fact states (not retired, not expired on the planned day, brand-wide or the item's campaign) | Error |
 | Caption under the minimum, too few hashtags, required hashtag missing, no approved CTA | Warning |
 | A percentage no usable fact states | Warning |
-| Inactive pillar or campaign, planned outside the campaign period, the same topic within the repeat window | Warning |
+| Inactive theme or campaign, planned outside the campaign period, the same topic within the repeat window | Warning |
 | No brand rules yet | Warning |
 
 Errors block submission for review and an edit of approved content; warnings are shown to writer and reviewer.

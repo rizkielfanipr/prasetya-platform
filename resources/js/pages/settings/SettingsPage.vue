@@ -112,7 +112,7 @@ const destinations: Destination[] = [
             </ul>
         </section>
 
-        <section aria-labelledby="application-heading" class="border-t border-border pt-4">
+        <section aria-labelledby="application-heading" class="border-t border-border-strong pt-4">
             <h2 id="application-heading" class="text-[14px] font-extrabold">Aplikasi</h2>
             <p class="mt-1 text-[13px] text-muted-foreground">Diatur dari berkas lingkungan; hanya dibaca di sini.</p>
             <dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">

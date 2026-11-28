@@ -10,7 +10,7 @@ describe('linesToList', () => {
 });
 
 describe('ContentComposition', () => {
-    it('states each pillar as count, share, and target in text', () => {
+    it('states each theme as a count and its share of the week in text', () => {
         const wrapper = mount(ContentComposition, {
             props: {
                 entries: [
@@ -18,9 +18,9 @@ describe('ContentComposition', () => {
                         brand: { code: 'WEBWORKS', name: 'Prasetya Webworks' },
                         total: 4,
                         unassigned: 1,
-                        pillars: [
-                            { id: 'a', name: 'Edukasi', targetShare: 60, count: 2 },
-                            { id: 'b', name: 'Promo', targetShare: 40, count: 1 },
+                        themes: [
+                            { id: 'a', name: 'Edukasi', count: 2 },
+                            { id: 'b', name: 'Promo', count: 1 },
                         ],
                     },
                 ],
@@ -28,14 +28,14 @@ describe('ContentComposition', () => {
         });
 
         // The separator is a drawn dot with a comma for screen readers.
-        expect(wrapper.get('[data-testid="composition-Edukasi"]').text()).toContain('2, 50% / target 60%');
-        expect(wrapper.get('[data-testid="composition-Promo"]').text()).toContain('1, 25% / target 40%');
-        expect(wrapper.text()).toContain('(4 konten, 1 tanpa pilar)');
+        expect(wrapper.get('[data-testid="composition-Edukasi"]').text()).toContain('2, 50%');
+        expect(wrapper.get('[data-testid="composition-Promo"]').text()).toContain('1, 25%');
+        expect(wrapper.text()).toContain('(4 konten, 1 tanpa tema)');
     });
 });
 
 describe('ContentComposition for labels', () => {
-    it('leaves out the target of a pillar added by name, which has none', () => {
+    it('draws no target marker: a theme is a label, never a share to hit (ADR-0018)', () => {
         const wrapper = mount(ContentComposition, {
             props: {
                 entries: [
@@ -43,12 +43,13 @@ describe('ContentComposition for labels', () => {
                         brand: { code: 'WEBWORKS', name: 'Prasetya Webworks' },
                         total: 2,
                         unassigned: 0,
-                        pillars: [{ id: 'a', name: 'Baru', targetShare: 0, count: 2 }],
+                        themes: [{ id: 'a', name: 'Baru', count: 2 }],
                     },
                 ],
             },
         });
 
         expect(wrapper.get('[data-testid="composition-Baru"]').text()).not.toContain('target');
+        expect(wrapper.html()).not.toContain('targetShare');
     });
 });

@@ -30,7 +30,7 @@ final class ContentPresenter
     }
 
     /**
-     * Calendar and list rows. Needs brand, pillar, campaign, and activeRevision.asset loaded.
+     * Calendar and list rows. Needs brand, theme, campaign, and activeRevision.asset loaded.
      *
      * @return array<string, mixed>
      */
@@ -41,7 +41,7 @@ final class ContentPresenter
             'title' => $item->title,
             'status' => $item->status->value,
             'brand' => self::brand($item->brand),
-            'pillar' => $item->pillar === null ? null : ['id' => $item->pillar->public_id, 'name' => $item->pillar->name],
+            'theme' => $item->theme === null ? null : ['id' => $item->theme->public_id, 'name' => $item->theme->name],
             'campaign' => $item->campaign === null ? null : ['id' => $item->campaign->public_id, 'name' => $item->campaign->name],
             'topic' => $item->topic,
             'plannedAt' => $item->planned_at->toIso8601ZuluString(),

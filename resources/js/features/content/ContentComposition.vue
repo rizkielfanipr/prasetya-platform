@@ -4,7 +4,8 @@ import type { CompositionEntry } from '@/types/content';
 import { ChevronDownIcon } from '@heroicons/vue/24/outline';
 
 /**
- * The week's posts per pillar against each pillar's target share, as a summary that opens on demand. Words and numbers
+ * How the week's posts spread over each theme, as a summary that opens on demand. A theme is a label, so there is no
+ * target to compare against: the count and its share of the week are the whole report (ADR-0018). Words and numbers
  * carry the meaning, not colour.
  */
 defineProps<{ entries: CompositionEntry[] }>();
@@ -18,32 +19,26 @@ const share = (count: number, total: number) => (total === 0 ? 0 : Math.round((c
             class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-extrabold [&::-webkit-details-marker]:hidden"
         >
             <span>
-                Komposisi pilar minggu ini<span v-if="entries.length > 1"><SeparatorDot />{{ entry.brand.name }}</span>
+                Komposisi tema minggu ini<span v-if="entries.length > 1"><SeparatorDot />{{ entry.brand.name }}</span>
                 <span class="font-normal text-muted-foreground">
-                    ({{ entry.total }} konten<template v-if="entry.unassigned > 0">, {{ entry.unassigned }} tanpa pilar</template>)</span
+                    ({{ entry.total }} konten<template v-if="entry.unassigned > 0">, {{ entry.unassigned }} tanpa tema</template>)</span
                 >
             </span>
             <ChevronDownIcon class="size-4 shrink-0 stroke-2 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
         </summary>
         <div class="border-t border-tint-200 px-4 pt-3 pb-4">
-            <p v-if="entry.pillars.length === 0" class="text-sm text-muted-foreground">Belum ada pilar untuk brand ini.</p>
+            <p v-if="entry.themes.length === 0" class="text-sm text-muted-foreground">Belum ada tema untuk brand ini.</p>
             <ul v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <li v-for="pillar in entry.pillars" :key="pillar.id" class="space-y-1" :data-testid="`composition-${pillar.name}`">
+                <li v-for="theme in entry.themes" :key="theme.id" class="space-y-1" :data-testid="`composition-${theme.name}`">
                     <p class="flex justify-between gap-2 text-sm">
-                        <span class="font-medium">{{ pillar.name }}</span>
-                        <!-- A label added by name has no target share; then only the count and share show. -->
-                        <span class="tabular"
-                            >{{ pillar.count }}<SeparatorDot />{{ share(pillar.count, entry.total) }}%<template v-if="pillar.targetShare > 0">
-                                / target {{ pillar.targetShare }}%</template
-                            ></span
-                        >
+                        <span class="font-medium">{{ theme.name }}</span>
+                        <span class="tabular">{{ theme.count }}<SeparatorDot />{{ share(theme.count, entry.total) }}%</span>
                     </p>
                     <div class="relative h-2 rounded-full bg-tint-200" aria-hidden="true">
                         <div
                             class="absolute inset-y-0 left-0 rounded-full bg-primary-strong"
-                            :style="{ width: `${Math.min(100, share(pillar.count, entry.total))}%` }"
+                            :style="{ width: `${Math.min(100, share(theme.count, entry.total))}%` }"
                         />
-                        <div v-if="pillar.targetShare > 0" class="absolute inset-y-[-3px] w-0.5 bg-foreground" :style="{ left: `${pillar.targetShare}%` }" />
                     </div>
                 </li>
             </ul>

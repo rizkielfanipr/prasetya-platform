@@ -31,7 +31,7 @@ final class CopyPromptBuilder
      */
     public function build(ContentItem $item, ContentRevision $revision, array $fields, int $maxOutputTokens, array $feedback = []): CopyPrompt
     {
-        $item->loadMissing(['brand.currentProfile', 'pillar', 'campaign', 'sources']);
+        $item->loadMissing(['brand.currentProfile', 'theme', 'campaign', 'sources']);
         $feedback['sources'] ??= $item->sources->map(static fn (ContentResearchSource $s): array => array_filter([
             'judul' => $s->title,
             'domain' => $s->domain,
@@ -45,7 +45,7 @@ final class CopyPromptBuilder
         return $this->compose($item->brand->name, $item->brand->currentProfile, $this->rules->usableFacts($item), [
             'judul_kerja' => $item->title,
             'rencana_posting' => $item->planned_at->setTimezone(BusinessTime::zone())->format('Y-m-d H:i').' WIB',
-            'pilar' => $item->pillar === null ? null : trim($item->pillar->name.'. '.$item->pillar->description),
+            'tema' => $item->theme === null ? null : trim($item->theme->name.'. '.$item->theme->description),
             'kampanye' => $item->campaign === null ? null : trim($item->campaign->name.'. '.$item->campaign->objective),
             'topik' => $item->topic,
         ], $revision, $fields, $maxOutputTokens, $feedback, $this->knowledge->retrieve($item->brand, $query));

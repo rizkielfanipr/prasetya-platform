@@ -13,7 +13,7 @@ use App\Domain\Content\Actions\MarkContentReady;
 use App\Domain\Content\Actions\RequestCopyGeneration;
 use App\Domain\Content\Actions\ReturnContentToDraft;
 use App\Domain\Content\Actions\SaveContentRevision;
-use App\Domain\Content\Actions\SavePillar;
+use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Actions\UpdateContentDetails;
 use App\Domain\Content\ContentAvailability;
 use App\Domain\Content\Enums\ContentStatus;
@@ -22,9 +22,9 @@ use App\Domain\Content\Exceptions\InvalidContentImage;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentGenerationRun;
 use App\Domain\Content\Models\ContentItem;
-use App\Domain\Content\Models\ContentPillar;
 use App\Domain\Content\Models\ContentResearchSource;
 use App\Domain\Content\Models\ContentRevision;
+use App\Domain\Content\Models\ContentTheme;
 use App\Domain\Content\Support\ContentPlan;
 use App\Domain\Content\Support\ContentRuleValidator;
 use App\Http\Presenters\ContentAiPresenter;
@@ -78,7 +78,7 @@ final class ContentItemController
     public function show(Request $request, ContentItem $item, ContentAvailability $availability, AuditTrail $trail, ContentRuleValidator $rules, RequestCopyGeneration $generation): Response
     {
         $item->load([
-            'brand.currentProfile', 'pillar', 'campaign', 'creator', 'revisions:id,public_id,content_item_id,number',
+            'brand.currentProfile', 'theme', 'campaign', 'creator', 'revisions:id,public_id,content_item_id,number',
             ...array_map(static fn (string $relation): string => "activeRevision.{$relation}", ContentPresenter::REVISION_RELATIONS),
         ]);
         /** @var ContentRevision $active */
@@ -90,7 +90,7 @@ final class ContentItemController
             $item->load(['publication.actor', ...array_map(static fn (string $relation): string => "publication.revision.{$relation}", ContentPresenter::REVISION_RELATIONS)]);
         }
         if ($editable) {
-            $item->load(['brand.pillars', 'brand.campaigns']);
+            $item->load(['brand.themes', 'brand.campaigns']);
         }
         if ($status === ContentStatus::Draft) {
             $item->load('sources');
@@ -137,16 +137,16 @@ final class ContentItemController
         });
     }
 
-    public function details(UpdateContentDetailsRequest $request, ContentItem $item, UpdateContentDetails $update, SavePillar $savePillar): RedirectResponse
+    public function details(UpdateContentDetailsRequest $request, ContentItem $item, UpdateContentDetails $update, SaveTheme $saveTheme): RedirectResponse
     {
-        return $this->attempt(function () use ($update, $item, $request, $savePillar): RedirectResponse {
+        return $this->attempt(function () use ($update, $item, $request, $saveTheme): RedirectResponse {
             $plan = $request->plan();
-            $name = trim((string) $request->validated('new_pillar'));
+            $name = trim((string) $request->validated('new_theme'));
             if ($name !== '') {
-                // A label named again is the same label; a new one starts without a target share.
-                $pillar = ContentPillar::query()->where('content_brand_id', $item->content_brand_id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
-                    ?? $savePillar($item->brand, null, $name, null, 0, true, $this->actor($request));
-                $plan = new ContentPlan($plan->title, $plan->plannedAt, $pillar, $plan->campaign, $plan->topic);
+                // A label named again is the same label; a new one starts active.
+                $theme = ContentTheme::query()->where('content_brand_id', $item->content_brand_id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
+                    ?? $saveTheme($item->brand, null, $name, null, true, $this->actor($request));
+                $plan = new ContentPlan($plan->title, $plan->plannedAt, $theme, $plan->campaign, $plan->topic);
             }
             $update($item, $plan, $this->actor($request));
 

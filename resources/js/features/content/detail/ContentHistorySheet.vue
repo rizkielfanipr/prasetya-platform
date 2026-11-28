@@ -52,11 +52,11 @@ function retry(): void {
                     :approved-revision-id="history.data.value.approvedRevisionId"
                 />
             </section>
-            <section aria-labelledby="history-ai" class="space-y-3 border-t border-border pt-5">
+            <section aria-labelledby="history-ai" class="space-y-3 border-t border-border-strong pt-5">
                 <h3 id="history-ai" class="text-sm font-extrabold">Draft AI</h3>
                 <ContentAiRuns :runs="history.data.value.runs" />
             </section>
-            <section aria-labelledby="history-audit" class="space-y-3 border-t border-border pt-5" data-testid="history-audit">
+            <section aria-labelledby="history-audit" class="space-y-3 border-t border-border-strong pt-5" data-testid="history-audit">
                 <h3 id="history-audit" class="text-sm font-extrabold">Aktivitas</h3>
                 <AuditTimeline :entries="activity.data.value.entries" />
             </section>

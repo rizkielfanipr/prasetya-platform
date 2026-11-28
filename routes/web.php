@@ -96,8 +96,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/', [ContentBrandController::class, 'show'])->name('show');
         Route::put('knowledge', [ContentBrandController::class, 'updateKnowledge'])->name('knowledge');
         Route::post('knowledge/assist', [ContentBrandController::class, 'assistKnowledge'])->middleware('throttle:10,1')->name('knowledge.assist');
-        Route::post('pillars', [ContentBrandController::class, 'storePillar'])->name('pillars.store');
-        Route::put('pillars/{pillar:public_id}', [ContentBrandController::class, 'updatePillar'])->name('pillars.update');
+        Route::post('themes', [ContentBrandController::class, 'storeTheme'])->name('themes.store');
+        Route::put('themes/{theme:public_id}', [ContentBrandController::class, 'updateTheme'])->name('themes.update');
         Route::post('campaigns', [ContentBrandController::class, 'storeCampaign'])->name('campaigns.store');
         Route::put('campaigns/{campaign:public_id}', [ContentBrandController::class, 'updateCampaign'])->name('campaigns.update');
     });

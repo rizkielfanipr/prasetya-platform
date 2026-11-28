@@ -47,7 +47,7 @@ final class CreateContentItem
                 'brand' => $brand->code,
                 'title' => $item->title,
                 'planned_at' => $item->planned_at->toIso8601ZuluString(),
-                'pillar' => $plan->pillar?->name,
+                'theme' => $plan->theme?->name,
                 'campaign' => $plan->campaign?->name,
                 'topic' => $item->topic,
                 'from_idea' => $brief !== null,

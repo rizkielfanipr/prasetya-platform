@@ -13,7 +13,7 @@ use App\Domain\Content\Support\ContentPlan;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Changes an item's plan: working title, planned time, pillar, campaign, and topic. These describe the plan, not the post, so they do not create a
+ * Changes an item's plan: working title, planned time, theme, campaign, and topic. These describe the plan, not the post, so they do not create a
  * revision or affect an approval. A planned time passing never publishes anything.
  */
 final class UpdateContentDetails
@@ -31,12 +31,12 @@ final class UpdateContentDetails
             $this->availability->ensure($item, $actor, 'editDetails');
 
             $previous = $this->snapshot($item);
-            $item->forceFill($plan->attributesFor($item->brand, $item->content_pillar_id, $item->content_campaign_id));
+            $item->forceFill($plan->attributesFor($item->brand, $item->content_theme_id, $item->content_campaign_id));
             if (! $item->isDirty()) {
                 return;
             }
             $item->save();
-            $after = $this->snapshot($item->load(['pillar', 'campaign']));
+            $after = $this->snapshot($item->load(['theme', 'campaign']));
 
             ($this->audit)('content.details_updated', 'content_item', $item->public_id, $actor,
                 array_diff_assoc($previous, $after),
@@ -51,7 +51,7 @@ final class UpdateContentDetails
         return [
             'title' => $item->title,
             'planned_at' => $item->planned_at->toIso8601ZuluString(),
-            'pillar' => $item->pillar?->name,
+            'theme' => $item->theme?->name,
             'campaign' => $item->campaign?->name,
             'topic' => $item->topic,
         ];

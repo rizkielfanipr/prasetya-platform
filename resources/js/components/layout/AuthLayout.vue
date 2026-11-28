@@ -51,7 +51,7 @@ defineProps<{ title: string; heading: string; description?: string }>();
             </div>
         </main>
 
-        <footer class="border-t border-border px-5 py-5 lg:hidden">
+        <footer class="border-t border-border-strong px-5 py-5 lg:hidden">
             <p class="mb-3 text-xs font-semibold text-sidebar-muted">{{ copy.managedFor }}</p>
             <ul class="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <li v-for="brand in brands" :key="brand.label">

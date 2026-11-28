@@ -22,9 +22,11 @@ const props = withDefaults(defineProps<{ brands: ContentBrandOption[]; defaultDa
 });
 const IDEA_MAX = 1000;
 const open = ref(false);
-const form = useForm({ brand: props.brands[0]?.code ?? '', idea: '', planned_at: '', campaign: '' });
+const form = useForm({ brand: props.brands[0]?.code ?? '', idea: '', planned_at: '', theme: '', campaign: '' });
 
 const day = computed(() => form.planned_at.slice(0, 10));
+// Only active themes are offered for a new post; a theme switched off is not hidden from the posts already using it.
+const themes = computed(() => (props.brands.find((brand) => brand.code === form.brand)?.themes ?? []).filter((theme) => theme.isActive));
 // Campaigns of the chosen brand that are active and run on the planned day; never required.
 const campaigns = computed(() =>
     (props.brands.find((brand) => brand.code === form.brand)?.campaigns ?? []).filter(
@@ -37,6 +39,7 @@ watch(open, (value) => {
     if (value) {
         form.clearErrors();
         form.idea = '';
+        form.theme = '';
         form.campaign = '';
         form.planned_at = props.defaultDay ? `${props.defaultDay}T10:00` : '';
     }
@@ -46,7 +49,8 @@ watch(campaigns, (list) => {
 });
 
 function submit(): void {
-    form.transform((data) => ({ ...data, campaign: data.campaign || null })).post(routes.contentItems, {
+    // An empty theme is sent as null so the server can guess one from the idea instead of reading "" as a choice.
+    form.transform((data) => ({ ...data, theme: data.theme || null, campaign: data.campaign || null })).post(routes.contentItems, {
         preserveScroll: true,
         onSuccess: () => (open.value = false),
     });
@@ -104,6 +108,19 @@ function submit(): void {
                     :aria-describedby="describedBy"
                     :aria-invalid="invalid"
                 />
+            </FormField>
+            <FormField
+                v-if="themes.length > 0"
+                id="new-content-theme"
+                v-slot="{ describedBy, invalid }"
+                label="Tema"
+                :error="form.errors.theme"
+                hint="Opsional. Dikosongkan, tema diisi otomatis bila idenya menyebut tepat satu tema aktif."
+            >
+                <select id="new-content-theme" v-model="form.theme" :class="selectClass" :aria-describedby="describedBy" :aria-invalid="invalid">
+                    <option value="">Tanpa tema</option>
+                    <option v-for="theme in themes" :key="theme.id" :value="theme.id">{{ theme.name }}</option>
+                </select>
             </FormField>
             <FormField
                 v-if="campaigns.length > 0"

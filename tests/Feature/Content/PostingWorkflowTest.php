@@ -53,7 +53,7 @@ it('reminds about Ready posts due today or earlier on the Kalender, whatever wee
     readyAt('Minggu depan', '2026-11-17T03:00:00Z');
     draftItem(title: 'Masih draft');
 
-    $this->actingAs(admin())->get('/content/calendar?week=2026-12-07')->assertInertia(fn (AssertableInertia $page) => $page
+    $this->actingAs(admin())->get('/content/calendar?month=2026-12')->assertInertia(fn (AssertableInertia $page) => $page
         ->component('content/ContentCalendarPage')
         ->where('reminders.total', 3)
         ->where('reminders.items.0.title', 'Kemarin')
@@ -81,8 +81,10 @@ it('shows at most ten reminders but counts them all', function (): void {
 it('marks rows waiting to be posted so the calendar can remind', function (): void {
     readyAt('Kemarin', '2026-11-09T03:00:00Z');
 
-    $items = contentPage('/content/calendar?week=2026-11-09')['items'];
-    expect(collect($items)->firstWhere('title', 'Kemarin')['dueState'])->toBe('overdue');
+    $items = collect(contentPage('/content/calendar?month=2026-11')['month']['weeks'])
+        ->flatMap(fn (array $week): array => $week)
+        ->flatMap(fn (array $day): array => $day['items']);
+    expect($items->firstWhere('title', 'Kemarin')['dueState'])->toBe('overdue');
 });
 
 it('records a post with only the posting time: no checklist, URL, or note needed', function (): void {

@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $public_id
  * @property int $content_brand_id
- * @property int|null $content_pillar_id
+ * @property int|null $content_theme_id
  * @property int|null $content_campaign_id
  * @property string|null $topic
  * @property string $title
@@ -35,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read ContentBrand $brand
- * @property-read ContentPillar|null $pillar
+ * @property-read ContentTheme|null $theme
  * @property-read ContentCampaign|null $campaign
  * @property-read ContentRevision|null $activeRevision
  * @property-read ContentPublication|null $publication
@@ -83,10 +83,10 @@ class ContentItem extends Model
         return $this->hasMany(ContentInsightSnapshot::class)->orderByDesc('measured_at')->orderByDesc('id');
     }
 
-    /** @return BelongsTo<ContentPillar, $this> */
-    public function pillar(): BelongsTo
+    /** @return BelongsTo<ContentTheme, $this> */
+    public function theme(): BelongsTo
     {
-        return $this->belongsTo(ContentPillar::class, 'content_pillar_id');
+        return $this->belongsTo(ContentTheme::class, 'content_theme_id');
     }
 
     /** @return BelongsTo<ContentCampaign, $this> */

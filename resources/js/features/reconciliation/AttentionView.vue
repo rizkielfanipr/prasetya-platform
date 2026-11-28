@@ -76,7 +76,7 @@ const href = (key: AttentionQueue): string => `${props.path}?${new URLSearchPara
         </ul>
     </nav>
 
-    <section aria-labelledby="queue-heading" class="border-t border-border pt-4">
+    <section aria-labelledby="queue-heading" class="border-t border-border-strong pt-4">
         <h2 id="queue-heading" class="text-sm font-extrabold">{{ current.label }}</h2>
         <p class="mt-1 max-w-[70ch] text-sm text-muted-foreground">
             {{ current.description }}<template v-if="thresholdNote"> {{ thresholdNote }}</template>
@@ -115,7 +115,7 @@ const href = (key: AttentionQueue): string => `${props.path}?${new URLSearchPara
         </template>
     </section>
 
-    <p class="border-t border-border pt-4 text-[13px] text-muted-foreground">
+    <p class="border-t border-border-strong pt-4 text-[13px] text-muted-foreground">
         Tidak dihitung di sini: pesanan yang belum checkout ada di
         <Link :href="`${routes.transactions}?payment_status=NONE`" class="font-bold text-primary-text underline underline-offset-4"
             >Semua, filter No Payment</Link

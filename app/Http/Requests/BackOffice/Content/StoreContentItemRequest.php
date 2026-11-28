@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * A new post (ADR-0012, phase 3): an idea, the planned time in business time, and optionally a campaign. The working
- * title comes from the idea and the idea becomes the first brief. A title, pillar, or topic sent explicitly still wins.
+ * title comes from the idea and the idea becomes the first brief. A title, theme, or topic sent explicitly still wins.
  */
 final class StoreContentItemRequest extends FormRequest
 {
@@ -60,7 +60,7 @@ final class StoreContentItemRequest extends FormRequest
         return new ContentPlan(
             $explicit->title,
             BusinessTime::parseLocal((string) $this->validated('planned_at')),
-            $explicit->pillar ?? ($idea === null ? null : IdeaPlan::pillar($brand, $idea)),
+            $explicit->theme ?? ($idea === null ? null : IdeaPlan::theme($brand, $idea)),
             $explicit->campaign,
             $explicit->topic,
         );

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { expectNoAxeViolations, login, test, USERS } from './support';
+import { expectNoAxeViolations, login, openDetailSurface, test, USERS } from './support';
 
 test('one Brand document is versioned and chunked, and its Aturan Posting section sets the rules', async ({ page }) => {
     await login(page, USERS.admin);
@@ -85,4 +85,53 @@ test('a campaign needs only a name, a period, and an objective, and shows whethe
     const create = page.getByRole('alertdialog', { name: 'Tambah konten' });
     await create.getByLabel('Jadwal posting (WIB) *').fill(`${today}T10:00`);
     await expect(create.getByLabel('Campaign')).toContainText(name);
+});
+
+test('a theme is added, renamed, and switched off without a target share (ADR-0018)', async ({ page }) => {
+    const name = `Tema uji ${Date.now().toString(36)}`;
+    await login(page, USERS.admin);
+    await page.goto('/content/calendar?manage_themes=1');
+    await expect(page.getByRole('heading', { name: 'Tema', exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Tambah tema' }).first().click();
+    const dialog = page.getByRole('alertdialog', { name: 'Tambah tema' });
+    // A theme is a label: there is no share to fill in.
+    await expect(dialog.getByLabel(/target|persentase|share/i)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await dialog.getByLabel('Nama *').fill(name);
+    await dialog.getByLabel('Deskripsi').fill('Dibuat oleh uji browser.');
+    await dialog.getByRole('button', { name: 'Simpan tema' }).click();
+
+    const row = page.getByTestId(`theme-row-${name}`);
+    await expect(row).toContainText('Aktif');
+    await expect(row).toContainText('Dibuat oleh uji browser.');
+
+    await row.getByRole('button', { name: 'Ubah' }).click();
+    const edit = page.getByRole('alertdialog', { name: `Ubah tema ${name}` });
+    await edit.getByRole('checkbox').click();
+    await edit.getByRole('button', { name: 'Simpan tema' }).click();
+    await expect(page.getByTestId(`theme-row-${name}`)).toContainText('Nonaktif');
+});
+
+test('a new post takes a theme, and may leave it to be guessed from the idea', async ({ page }) => {
+    await login(page, USERS.admin);
+    await page.goto('/content/calendar');
+
+    await page.getByRole('button', { name: 'Tambah konten' }).click();
+    const create = page.getByRole('alertdialog', { name: 'Tambah konten' });
+    await expect(create.getByLabel('Tema')).toBeVisible();
+    await expect(create.getByLabel('Tema')).toHaveValue('');
+    await expectNoAxeViolations(page);
+
+    // The idea names one active theme, so the server fills it in when the field is left alone. Creating opens the
+    // item itself, where the guessed theme is shown.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    await create.getByLabel('Ide atau topik *').fill('Edukasi: kenapa website lambat merugikan toko online');
+    await create.getByLabel('Jadwal posting (WIB) *').fill(`${today}T09:00`);
+    await create.getByRole('button', { name: 'Buat draft' }).click();
+
+    await expect(page.getByText('Edukasi: kenapa website lambat merugikan toko online').first()).toBeVisible();
+    const plan = await openDetailSurface(page, 'Ubah rencana');
+    await expect(plan.getByLabel('Tema')).toHaveValue(/.+/);
 });

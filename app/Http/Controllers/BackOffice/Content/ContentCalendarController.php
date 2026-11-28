@@ -21,16 +21,16 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Kalender, the Content Studio workspace (ADR-0012): one week, Monday to Sunday in business time, or every item as a
- * searchable list. Archived items show only when asked for. Posts due today or earlier are a reminder; a planned time
- * passing changes nothing.
+ * Kalender, the Content Studio workspace (ADR-0012): one month as a Monday-first grid in business time, or every item
+ * as a searchable list. Archived items show only when asked for. Posts due today or earlier are a reminder; a planned
+ * time passing changes nothing.
  */
 final class ContentCalendarController
 {
     public const int REMINDER_LIMIT = 10;
 
     /** Query keys the retired Konten and Siap posting pages understood, carried over by their redirects. */
-    public const array LIST_KEYS = ['brand', 'pillar', 'campaign', 'status', 'search', 'sort', 'direction', 'page'];
+    public const array LIST_KEYS = ['brand', 'theme', 'campaign', 'status', 'search', 'sort', 'direction', 'page'];
 
     public function home(): RedirectResponse
     {
@@ -39,18 +39,18 @@ final class ContentCalendarController
 
     public function __invoke(ContentFilterRequest $request, PostingQueue $queue): Response
     {
-        /** @var array{brand?: string|null, pillar?: string|null, campaign?: string|null, status?: string|null, week?: string|null, view?: string|null, search?: string|null, sort?: string|null, direction?: string|null} $filters */
+        /** @var array{brand?: string|null, theme?: string|null, campaign?: string|null, status?: string|null, month?: string|null, view?: string|null, search?: string|null, sort?: string|null, direction?: string|null} $filters */
         $filters = $request->validated();
         $zone = BusinessTime::zone();
-        $start = CarbonImmutable::parse($filters['week'] ?? 'today', $zone)->startOfWeek(CarbonImmutable::MONDAY)->startOfDay();
-        $view = $filters['view'] ?? 'week';
+        $monthStart = CarbonImmutable::parse($filters['month'] ?? 'today', $zone)->startOfMonth()->startOfDay();
+        $view = $filters['view'] ?? 'month';
         $sort = $filters['sort'] ?? 'planned_at';
         $direction = $filters['direction'] ?? 'desc';
 
         $shared = [
             'filters' => [
                 ...self::currentFilters($filters),
-                'week' => $start->toDateString(),
+                'month' => $monthStart->format('Y-m'),
                 'view' => $view,
                 'search' => $filters['search'] ?? null,
                 'sort' => $sort,
@@ -58,6 +58,7 @@ final class ContentCalendarController
             ],
             'reminders' => self::reminders($queue),
             'manageCampaigns' => $request->boolean('manage_campaigns'),
+            'manageThemes' => $request->boolean('manage_themes'),
             ...self::options(),
         ];
 
@@ -73,40 +74,84 @@ final class ContentCalendarController
             return Inertia::render('content/ContentCalendarPage', [...$shared, 'list' => Paginated::present($list, ContentPresenter::row(...))]);
         }
 
-        $end = $start->addWeek();
+        return Inertia::render('content/ContentCalendarPage', [
+            ...$shared,
+            'month' => self::month($monthStart, $zone, $filters),
+        ]);
+    }
+
+    /**
+     * One month as a six-row, Monday-first grid that fills the leading and trailing days of neighbouring months. Each
+     * day carries its planned posts; theme composition covers the whole month (ADR-0012).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private static function month(CarbonImmutable $monthStart, string $zone, array $filters): array
+    {
+        $monthEnd = $monthStart->endOfMonth()->startOfDay();
+        $gridStart = $monthStart->startOfWeek(CarbonImmutable::MONDAY);
+        $gridEnd = $monthEnd->endOfWeek(CarbonImmutable::SUNDAY);
+        $today = CarbonImmutable::now($zone)->toDateString();
+
         $items = self::filtered($filters)
-            ->whereBetween('planned_at', [$start->utc(), $end->utc()->subSecond()])
+            ->whereBetween('planned_at', [$gridStart->utc(), $gridEnd->utc()->endOfDay()])
             ->with(self::ROW_RELATIONS)
             ->orderBy('planned_at')
             ->orderBy('id')
             ->get();
 
-        return Inertia::render('content/ContentCalendarPage', [
-            ...$shared,
-            'week' => [
-                'start' => $start->toDateString(),
-                'end' => $end->subDay()->toDateString(),
-                'previous' => $start->subWeek()->toDateString(),
-                'next' => $end->toDateString(),
-                'today' => CarbonImmutable::now($zone)->toDateString(),
-                'days' => array_map(static fn (int $offset): string => $start->addDays($offset)->toDateString(), range(0, 6)),
-            ],
-            'items' => $items->map(ContentPresenter::row(...))->all(),
+        $weeks = [];
+        for ($cursor = $gridStart; $cursor->lte($gridEnd); $cursor = $cursor->addWeek()) {
+            $weeks[] = array_map(
+                static fn (int $offset): array => self::monthDay($cursor->addDays($offset), $monthStart->month, $today, $items),
+                range(0, 6),
+            );
+        }
+
+        return [
+            'start' => $monthStart->toDateString(),
+            'end' => $monthEnd->toDateString(),
+            'label' => $monthStart->translatedFormat('F Y'),
+            'previous' => $monthStart->subMonth()->format('Y-m'),
+            'next' => $monthStart->addMonth()->format('Y-m'),
+            'today' => $today,
+            'weeks' => $weeks,
             'composition' => self::composition($items),
-        ]);
+        ];
     }
 
-    public const array ROW_RELATIONS = ['brand', 'pillar', 'campaign', 'activeRevision.asset'];
+    /**
+     * @param  Collection<int, ContentItem>  $items
+     * @return array{date: string, day: int, inMonth: bool, isToday: bool, items: list<array<string, mixed>>}
+     */
+    private static function monthDay(CarbonImmutable $date, int $month, string $today, Collection $items): array
+    {
+        $key = $date->toDateString();
+
+        return [
+            'date' => $key,
+            'day' => $date->day,
+            'inMonth' => $date->month === $month,
+            'isToday' => $key === $today,
+            'items' => $items->filter(static fn (ContentItem $item): bool => $item->planned_at->timezone(BusinessTime::zone())->toDateString() === $key)
+                ->map(ContentPresenter::row(...))
+                ->values()
+                ->all(),
+        ];
+    }
+
+    public const array ROW_RELATIONS = ['brand', 'theme', 'campaign', 'activeRevision.asset'];
 
     /**
-     * @param  array{brand?: string|null, pillar?: string|null, campaign?: string|null, status?: string|null}  $filters
+     * @param  array{brand?: string|null, theme?: string|null, campaign?: string|null, status?: string|null}  $filters
      * @return Builder<ContentItem>
      */
     public static function filtered(array $filters): Builder
     {
         return ContentItem::query()
             ->when($filters['brand'] ?? null, static fn (Builder $q, string $code) => $q->whereHas('brand', static fn (Builder $b) => $b->where('code', $code)))
-            ->when($filters['pillar'] ?? null, static fn (Builder $q, string $id) => $q->whereHas('pillar', static fn (Builder $p) => $p->where('public_id', $id)))
+            ->when($filters['theme'] ?? null, static fn (Builder $q, string $id) => $q->whereHas('theme', static fn (Builder $p) => $p->where('public_id', $id)))
             ->when($filters['campaign'] ?? null, static fn (Builder $q, string $id) => $q->whereHas('campaign', static fn (Builder $c) => $c->where('public_id', $id)))
             ->when(
                 $filters['status'] ?? null,
@@ -135,30 +180,30 @@ final class ContentCalendarController
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{brand: string|null, pillar: string|null, campaign: string|null, status: string|null}
+     * @return array{brand: string|null, theme: string|null, campaign: string|null, status: string|null}
      */
     public static function currentFilters(array $filters): array
     {
         $value = static fn (string $key): ?string => is_string($filters[$key] ?? null) ? $filters[$key] : null;
 
-        return ['brand' => $value('brand'), 'pillar' => $value('pillar'), 'campaign' => $value('campaign'), 'status' => $value('status')];
+        return ['brand' => $value('brand'), 'theme' => $value('theme'), 'campaign' => $value('campaign'), 'status' => $value('status')];
     }
 
     /**
-     * Active brands, each with the pillars and campaigns an item can be planned with.
+     * Active brands, each with the themes and campaigns an item can be planned with.
      *
      * @return array{brands: list<array<string, mixed>>}
      */
     public static function options(): array
     {
-        $brands = ContentBrand::query()->where('is_active', true)->with(['pillars', 'campaigns'])->orderBy('name')->get();
+        $brands = ContentBrand::query()->where('is_active', true)->with(['themes', 'campaigns'])->orderBy('name')->get();
 
         return ['brands' => $brands->map(static fn (ContentBrand $brand): array => ['id' => $brand->public_id] + ContentPresenter::brand($brand) + ContentBrandPresenter::planOptions($brand))->values()->all()];
     }
 
     /**
-     * How the week's planned posts spread over each brand's pillars, against their targets. Archived items do not
-     * count; an item without a pillar counts as unassigned.
+     * How the week's planned posts spread over each brand's themes. Archived items do not count; an item without a
+     * theme counts as unassigned. Themes are labels, so there is no target to compare against (ADR-0018).
      *
      * @param  Collection<int, ContentItem>  $items
      * @return list<array<string, mixed>>
@@ -167,22 +212,21 @@ final class ContentCalendarController
     {
         $counted = $items->reject(static fn (ContentItem $item): bool => $item->status === ContentStatus::Archived);
         $brands = ContentBrand::query()->whereIn('id', $counted->pluck('content_brand_id')->unique())
-            ->orWhereHas('pillars', static fn (Builder $q) => $q->where('is_active', true))
-            ->with('pillars')->orderBy('name')->get();
+            ->orWhereHas('themes', static fn (Builder $q) => $q->where('is_active', true))
+            ->with('themes')->orderBy('name')->get();
 
         return $brands->map(static function (ContentBrand $brand) use ($counted): array {
             $mine = $counted->where('content_brand_id', $brand->id);
-            $pillars = $brand->pillars->filter(static fn ($pillar): bool => $pillar->is_active || $mine->contains('content_pillar_id', $pillar->id));
+            $themes = $brand->themes->filter(static fn ($theme): bool => $theme->is_active || $mine->contains('content_theme_id', $theme->id));
 
             return [
                 'brand' => ContentPresenter::brand($brand),
                 'total' => $mine->count(),
-                'unassigned' => $mine->whereNull('content_pillar_id')->count(),
-                'pillars' => $pillars->map(static fn ($pillar): array => [
-                    'id' => $pillar->public_id,
-                    'name' => $pillar->name,
-                    'targetShare' => $pillar->target_share,
-                    'count' => $mine->where('content_pillar_id', $pillar->id)->count(),
+                'unassigned' => $mine->whereNull('content_theme_id')->count(),
+                'themes' => $themes->map(static fn ($theme): array => [
+                    'id' => $theme->public_id,
+                    'name' => $theme->name,
+                    'count' => $mine->where('content_theme_id', $theme->id)->count(),
                 ])->values()->all(),
             ];
         })->values()->all();

@@ -64,10 +64,10 @@ class ContentBrand extends Model
         return $this->hasMany(ContentBrandKnowledgeVersion::class)->orderByDesc('version');
     }
 
-    /** @return HasMany<ContentPillar, $this> */
-    public function pillars(): HasMany
+    /** @return HasMany<ContentTheme, $this> */
+    public function themes(): HasMany
     {
-        return $this->hasMany(ContentPillar::class)->orderByDesc('is_active')->orderBy('name');
+        return $this->hasMany(ContentTheme::class)->orderByDesc('is_active')->orderBy('name');
     }
 
     /** @return HasMany<ContentCampaign, $this> */
