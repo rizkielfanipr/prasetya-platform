@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Internal\Content;
 
 use App\Domain\Content\Hermes\Actions\SubmitResearch;
+use App\Domain\Content\Hermes\Actions\SubmitRevisionDraft;
 use App\Domain\Content\Hermes\Actions\SubmitWeeklyPlan;
 use App\Domain\Content\Hermes\Models\ContentWeeklyPlan;
 use App\Domain\Content\Hermes\Models\ContentWeeklyPlanEntry;
 use App\Domain\Content\Hermes\Support\AgentRunGuard;
+use App\Domain\Content\Hermes\Support\HermesDraftPolicy;
+use App\Domain\Content\Models\ContentItem;
 use App\Domain\Content\Models\ContentResearchRun;
 use App\Domain\Content\Models\ContentResearchSource;
+use App\Domain\Content\Models\ContentRevision;
+use App\Domain\Content\Support\RuleFinding;
 use App\Http\Middleware\AuthenticateHermes;
+use App\Http\Requests\BackOffice\Content\ContentRevisionRules;
 use App\Support\Api\ApiResponse;
 use App\Support\BusinessTime;
 use App\Support\Idempotency\IdempotencyGate;
@@ -19,10 +25,12 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Hermes write tools, phase 3a (ADR-0019 §5). Each runs inside an open agent run, needs an Idempotency-Key (scoped
- * per token), and is recorded as the token's person. Nothing here creates or changes a content item.
+ * per token), and is recorded as the token's person. Nothing here creates an item or changes its status; 3b writes only
+ * a new draft revision on an item a person accepted from a Hermes proposal.
  */
 final class HermesWriteController
 {
@@ -123,6 +131,42 @@ final class HermesWriteController
                 'decision' => $entry->decision,
                 'warnings' => $entry->warnings ?? [],
             ])->values()->all(),
+        ], $result['status'], ['idempotentReplay' => $result['replayed']]);
+    }
+
+    public function revisionDraft(Request $request, SubmitRevisionDraft $submit): JsonResponse
+    {
+        $validated = $request->validate([
+            ...self::BASE,
+            'item_id' => ['required', 'string', 'max:26'],
+            'revision_version' => ['required', 'string', 'max:64'],
+            'fields' => ['required', 'array', 'min:1'],
+            ...ContentRevisionRules::fields('fields.'),
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+        // validated() silently drops nested keys without a rule, so unknown fields are read from the raw input.
+        $unknown = array_diff(array_keys((array) $request->input('fields')), ContentRevision::FIELDS);
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['fields' => 'Field tidak dikenal: '.implode(', ', $unknown).'.']);
+        }
+
+        $findings = [];
+        $result = $this->once($request, 'submit_revision_draft', $validated, function () use ($request, $validated, $submit, &$findings): string {
+            ['brand' => $brand, 'run' => $run] = $this->guard->enterForWrite(AuthenticateHermes::token($request), $validated['brand_code'], $validated['agent_run_id']);
+            $item = ContentItem::query()->where('content_brand_id', $brand->id)->where('public_id', $validated['item_id'])->firstOrFail();
+            $submitted = $submit($run, $brand, AuthenticateHermes::actor($request), $item, $validated['revision_version'], $validated['fields'], $validated['note'] ?? null);
+            $findings = array_map(static fn (RuleFinding $finding): array => $finding->toArray(), $submitted['findings']);
+
+            return $submitted['revision']->public_id;
+        });
+        $revision = ContentRevision::query()->with('asset')->where('public_id', $result['id'])->firstOrFail();
+
+        return ApiResponse::success([
+            'item_id' => $validated['item_id'],
+            'revision' => $revision->number,
+            'revision_version' => HermesDraftPolicy::version($revision),
+            // Findings are reported on the first response only; a replay reads them again with get_item_draft.
+            'findings' => $findings,
         ], $result['status'], ['idempotentReplay' => $result['replayed']]);
     }
 

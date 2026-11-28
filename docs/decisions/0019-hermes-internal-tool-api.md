@@ -42,7 +42,7 @@ JSON over HTTP is trivial to fake in tests, needs no extra SDK, and lets Laravel
 
 ### 4. Read tools (`content:read`, idempotent)
 
-`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `find_similar_topics`, `get_weekly_planning_constraints`.
+`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `find_similar_topics`, `get_weekly_planning_constraints`, `get_item_draft`.
 
 `get_upcoming_business_events` is **deferred (amended 2026-11-28)**: no table holds business events, and `get_active_campaigns` already returns upcoming campaigns, the only dated pushes the platform knows. A calendar of events would need its own ADR. `find_similar_topics` is deterministic (normalized topic or title match), the same kind of check as the rule check's topic spacing; embeddings may attach later without changing the contract.
 
@@ -69,6 +69,9 @@ Consequences of that choice:
 - **`submit_research`** replaces `submit_research_source` and `submit_research_summary`. One atomic call carries the query, a bounded summary, and up to 10 sources. Laravel never fetches the pages.
 - **A weekly plan is a proposal.** `submit_weekly_plan_draft` writes `content_weekly_plans` and its entries, never content items. A person accepts or rejects each entry in Kalender, and accepting creates the item as that person. `submit_content_brief_draft` is dropped: an entry carries its brief.
 - **`submit_revision_draft`** writes revision N+1 through `RevisionCopier`, only on a **Draft** item that came from an accepted Hermes entry, and only while `expected_revision` is still active. It never edits in place, never uses `SaveContentRevision` (which returns a Ready item to Draft), and never touches Ready or Published items.
+  - **Hand-off (amended 2026-11-28, phase 3b, see [`../hermes-phase-3b-plan.md`](../hermes-phase-3b-plan.md)):** Hermes may write only while no person has written the item's content since acceptance: revision 1 untouched, and every later revision Hermes' own and unedited. The first save, image upload, or AI request by a person locks Hermes out of that item for good (409 `ITEM_TAKEN_OVER`), so a person never loses words to Hermes.
+  - **Version:** `expected_version` is an opaque `revision_version` built from the active revision's id and `updated_at`, because a draft is edited in place. A mismatch is 409 `REVISION_STALE`. Hermes reads it, the fields, the rule findings, and whether it may write from `get_item_draft`, which serves only items from accepted Hermes entries. `get_recent_content` marks `from_hermes` and `writable_by_hermes`.
+  - The person sees *lewat Hermes* in revision history and a one-line notice in the Draft workspace while the active revision is Hermes'.
 - **`request_copy_generation` is deferred.** Hermes writes copy itself, and Laravel's generation needs a queue worker that production lacks.
 
 Each write:

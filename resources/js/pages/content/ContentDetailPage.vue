@@ -36,6 +36,8 @@ const props = defineProps<{
     limits: ContentLimits | null;
     findings: RuleFinding[] | null;
     brandRulesVersion: number | null;
+    /** The active revision is Hermes' and Hermes may still replace it (ADR-0019 §5). */
+    hermesDraft: boolean;
     planOptions: PlanOptions | null;
     ai: ItemAi | null;
     postedRevision: ContentRevision | null;
@@ -86,6 +88,7 @@ const editing = computed(() => props.item.status === 'DRAFT' || (props.item.stat
                 :limits="limits"
                 :findings="findings"
                 :brand-rules-version="brandRulesVersion"
+                :hermes-draft="hermesDraft"
                 :ai="ai"
                 :references="references"
                 :editing-ready="item.status === 'READY'"

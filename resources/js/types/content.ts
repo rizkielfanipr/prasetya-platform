@@ -103,6 +103,8 @@ export interface ContentRevision extends ContentFields {
     brandRulesVersion: number | null;
     /** Set when AI drafted this revision. */
     generatedBy: { provider: string; model: string | null; promptVersion: string; fields: CopyField[] } | null;
+    /** Hermes wrote it for `author` (ADR-0019 §5). */
+    writtenByHermes: boolean;
     createdAt: string;
     updatedAt: string;
     asset: ContentAsset | null;

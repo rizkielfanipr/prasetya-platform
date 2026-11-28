@@ -43,8 +43,8 @@ const comparison = computed(() => {
                     >
                 </p>
                 <p class="text-xs text-muted-foreground">
-                    Ditulis {{ revision.author
-                    }}<template v-if="revision.generatedBy"> dengan AI ({{ revision.generatedBy.model ?? revision.generatedBy.provider }})</template
+                    Ditulis {{ revision.author }}<template v-if="revision.writtenByHermes"> lewat Hermes</template
+                    ><template v-if="revision.generatedBy"> dengan AI ({{ revision.generatedBy.model ?? revision.generatedBy.provider }})</template
                     ><SeparatorDot />
                     {{ formatDateTime(revision.createdAt) }}
                 </p>

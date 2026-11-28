@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Content\Hermes\Tools;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Content\Enums\ContentStatus;
+use App\Domain\Content\Hermes\Models\ContentWeeklyPlanEntry;
+use App\Domain\Content\Hermes\Support\HermesDraftPolicy;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentItem;
 use Illuminate\Support\Str;
@@ -26,6 +29,9 @@ final class ReadRecentContent
             ->orderByDesc('planned_at')
             ->limit(50)
             ->get();
+        // The same rules as HermesDraftPolicy, in two queries for the whole list instead of two per item.
+        $fromHermes = array_flip(ContentWeeklyPlanEntry::query()->whereIn('content_item_id', $items->pluck('id'))->where('decision', ContentWeeklyPlanEntry::ACCEPTED)->pluck('content_item_id')->all());
+        $takenOver = array_flip(AuditLog::query()->where('entity_type', 'content_item')->whereIn('entity_id', $items->pluck('public_id'))->whereIn('action', HermesDraftPolicy::PERSON_WRITES)->distinct()->pluck('entity_id')->all());
 
         return ['items' => $items->map(static fn (ContentItem $item): array => [
             'id' => $item->public_id,
@@ -37,6 +43,8 @@ final class ReadRecentContent
             'planned_at' => $item->planned_at->toIso8601ZuluString(),
             'published_at' => $item->publication?->published_at->toIso8601ZuluString(),
             'caption_excerpt' => $item->activeRevision?->caption === null ? null : Str::limit($item->activeRevision->caption, 300),
+            'from_hermes' => isset($fromHermes[$item->id]),
+            'writable_by_hermes' => isset($fromHermes[$item->id]) && $item->status === ContentStatus::Draft && ! isset($takenOver[$item->public_id]),
         ])->values()->all()];
     }
 }
