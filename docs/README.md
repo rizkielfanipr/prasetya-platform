@@ -26,6 +26,7 @@ This directory is the engineering source of truth for Prasetya Platform. Product
 | [`hermes-phase-1-plan.md`](hermes-phase-1-plan.md) | Hermes internal tool API phase 1: service tokens, flag, and the two read tools | Implemented (ADR-0019) |
 | [`hermes-phase-2-plan.md`](hermes-phase-2-plan.md) | Hermes phase 2: agent runs and the remaining read tools | Implemented (ADR-0019) |
 | [`hermes-phase-3-plan.md`](hermes-phase-3-plan.md) | Hermes phase 3: draft-only writes (research, weekly plan proposals reviewed in Kalender, revision drafts) | 3a implemented, 3b next |
+| [`hermes-phase-3b-plan.md`](hermes-phase-3b-plan.md) | Hermes phase 3b: revision drafts on accepted Hermes items, with a hand-off once a person writes | Accepted, after #14 |
 | [`decisions/`](decisions/) | Architecture Decision Records (ADRs) for consequential technical choices | Active |
 | [`assets/`](assets/) | Approved visual references used by design documentation | Reference |
 | [`api/README.md`](api/README.md), [`api/openapi.yaml`](api/openapi.yaml) | Public REST API conventions and contract | Active |
