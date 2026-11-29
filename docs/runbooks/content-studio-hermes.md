@@ -233,8 +233,10 @@ Hermes reads Prasetya Invest through `bridge/stock_analysis_mcp.py`: four GET to
 5. Create the weekday brief:
 
 ```sh
-docker compose -f deploy/hermes/compose.yaml exec gateway hermes cron create "0 17 * * 1-5" "Gunakan skill stock-analyst. Kirim brief saham harian sesuai bagian 'The weekday brief'." --deliver telegram --name brief-saham
+docker compose -f deploy/hermes/compose.yaml exec gateway hermes cron create "0 17 * * 1-5" "Gunakan skill stock-analyst. Kirim brief saham harian sesuai bagian 'The weekday brief'." --deliver telegram --name brief-saham --skill stock-analyst
 ```
+
+Check it with `hermes cron list` (Skills: stock-analyst) and `hermes cron doctor`.
 
 **Verify the write block:** from inside the gateway, a POST to `http://host.docker.internal:8010/api/v1/scans` through the proxy must be refused (HTTP 403 from squid), while a GET to `/ready` succeeds.
 
