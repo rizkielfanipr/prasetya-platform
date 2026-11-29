@@ -4,3 +4,5 @@ api.tavily.com
 # Model provider chosen by the owner (2026-11-28): KelontongAI, OpenAI-compatible, Hermes provider `custom` with
 # base_url https://api.kelontongai.id/v1 and its own "hermes agent" key (separate from Laravel's CONTENT_TEXT_API_KEY).
 api.kelontongai.id
+# Content Studio in production (ADR-0020); the local Laravel is allowed separately in squid.conf.
+platform.prasetyawebworks.web.id
