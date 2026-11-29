@@ -28,7 +28,7 @@ PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "stock-analysis", "version": "1.0.0"}
 TIMEOUT_SECONDS = 120  # analysis reads full idx history; a cold call can take a while
 SYMBOL = re.compile(r"^[A-Za-z]{4}$")
-NOTICE = "Mode shadow: hasil mesin deterministik, belum terbukti di backtest. Bukan rekomendasi beli atau jual."
+NOTICE = "Mode shadow: backtest belum menunjukkan keunggulan strategi ini. Bukan rekomendasi beli atau jual."
 
 
 def _schema(properties: Dict[str, Any], required: list) -> Dict[str, Any]:
