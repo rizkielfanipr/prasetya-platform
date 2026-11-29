@@ -58,7 +58,7 @@ Personal subscriptions (Claude Pro, ChatGPT Plus, Command Code Go) do not includ
 
    Runs left queued or running for 15 minutes (worker stopped) are closed as `stalled` on the next request.
 
-Production (cPanel) has no queue worker today, so keep `CONTENT_TEXT_PROVIDER=none` there until a worker host is decided.
+Production runs this worker as `platform-queue.service` on the VPS ([`deployment.md`](deployment.md), **Scheduler and worker**). Keep `CONTENT_TEXT_PROVIDER=none` there until the steps above pass.
 
 ## Limits and what happens
 

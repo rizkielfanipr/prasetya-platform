@@ -29,7 +29,7 @@ Duitku ─────────── signed webhook / checkout ──┘
 
 - One small team must operate two brands without duplicating payment logic.
 - Payment integrity, auditability, and recovery are more important than distributed scalability.
-- The application must deploy in the available cPanel environment.
+- The application runs on one VPS (Nginx, PHP-FPM, MySQL; [ADR-0020](decisions/0020-platform-on-vps.md)).
 - Frontend code must remain reusable and accessible as operational screens grow.
 - A future extraction into services must remain possible without designing microservices prematurely.
 
@@ -164,7 +164,7 @@ Core integrity controls:
 
 ## Deployment topology
 
-The initial release uses one Laravel/Vue deployment and one MySQL database. Scheduler and queues use mechanisms supported by the target cPanel environment. Webworks and Satamu stay independently deployed Astro applications and consume the platform over HTTPS.
+The initial release uses one Laravel/Vue deployment and one MySQL database. The scheduler runs from cron and the AI copy queue from a systemd worker on the same VPS (ADR-0020). Webworks and Satamu stay independently deployed Astro applications and consume the platform over HTTPS.
 
 ## Evolution rules
 

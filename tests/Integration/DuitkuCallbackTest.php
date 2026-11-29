@@ -117,6 +117,21 @@ it('rejects forged and misdirected callbacks without calling the check', functio
     'unlisted address' => [[], 'unit-key', '203.0.113.9', 'SOURCE_NOT_ALLOWED'],
 ]);
 
+it('does not let a forwarded header claim a Duitku address', function (): void {
+    $payment = pendingPayment();
+    Http::fake();
+
+    test()->call('POST', '/api/v1/webhooks/duitku', server: [
+        'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+        'HTTP_ACCEPT' => 'application/json',
+        'REMOTE_ADDR' => '203.0.113.9',
+        'HTTP_X_FORWARDED_FOR' => DUITKU_IP,
+    ], content: http_build_query(duitkuCallback($payment)))->assertStatus(401);
+
+    expect(WebhookEvent::query()->sole()->rejection_reason->value)->toBe('SOURCE_NOT_ALLOWED');
+    Http::assertNothingSent();
+});
+
 it('accepts any address when the allow-list is turned off', function (): void {
     config(['duitku.enforce_callback_ip' => false]);
     app()->forgetInstance(DuitkuConfig::class);

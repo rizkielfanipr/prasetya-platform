@@ -68,3 +68,4 @@ How will the decision be verified in implementation and operation?
 | [0017](0017-simplified-content-studio-surfaces.md) | Simplify Content Studio to a calendar, one brand document, and a lean editor | Accepted |
 | [0018](0018-content-themes-rename-and-dialog.md) | Rename pillars to themes, drop the target share, and edit themes in a small dialog | Proposed |
 | [0019](0019-hermes-internal-tool-api.md) | Hermes reaches Content Studio through an internal, least-privilege tool API | Accepted (phase 1) |
+| [0020](0020-platform-on-vps.md) | Prasetya Platform runs on a VPS; Hermes stays on the owner's Mac | Accepted |

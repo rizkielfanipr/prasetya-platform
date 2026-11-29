@@ -1,0 +1,21 @@
+# /etc/systemd/system/platform-queue.service (ADR-0020). The AI copy queue only (runbook content-studio-ai.md).
+# A deploy runs `artisan queue:restart`; the worker exits and systemd starts it again inside the new `current`.
+[Unit]
+Description=Prasetya Platform queue worker (content-ai)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=deploy
+Group=deploy
+WorkingDirectory=/var/www/platform/current
+ExecStart=/usr/bin/php8.4 artisan queue:work --queue=content-ai --tries=1 --sleep=3 --max-time=3600 --memory=192
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

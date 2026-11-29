@@ -1,0 +1,32 @@
+#!/bin/bash
+# /usr/local/sbin/platform-backup (ADR-0020), run nightly by /etc/cron.d/platform as root.
+# Dumps the database and archives the Content Studio images into /var/backups/platform, keeps the newest 7 of each,
+# and copies them off the server when /etc/platform-backup.env names an rclone remote (OFFSITE_REMOTE=offsite:bucket).
+# root reaches MySQL through its socket, so no password is stored for this.
+# pipefail: a failed mysqldump must not leave a valid-looking empty archive.
+set -euo pipefail
+umask 077
+
+DEST=/var/backups/platform
+ASSETS=/var/www/platform/shared/storage/app/private
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+OFFSITE_REMOTE=
+[ -f /etc/platform-backup.env ] && . /etc/platform-backup.env
+
+mkdir -p "$DEST"
+mysqldump --single-transaction --routines --no-tablespaces prasetya_platform | gzip > "$DEST/db-$STAMP.sql.gz.part"
+mv "$DEST/db-$STAMP.sql.gz.part" "$DEST/db-$STAMP.sql.gz"
+if [ -d "$ASSETS/content-assets" ]; then
+    tar czf "$DEST/assets-$STAMP.tgz" -C "$ASSETS" content-assets
+fi
+
+# Newest 7 of each kind stay on the server.
+for kind in db assets; do
+    ls -1 "$DEST"/"$kind"-* 2>/dev/null | sort -r | tail -n +8 | xargs -r rm -f
+done
+
+if [ -n "$OFFSITE_REMOTE" ]; then
+    # copy, never sync: the server never deletes anything off-site, and its key should not be allowed to.
+    rclone copy --immutable "$DEST" "$OFFSITE_REMOTE" --include "*-$STAMP.*"
+fi
+logger -t platform-backup "backup $STAMP done${OFFSITE_REMOTE:+, copied to $OFFSITE_REMOTE}"
