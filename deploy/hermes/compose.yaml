@@ -4,18 +4,18 @@
 #   HERMES_IMAGE=nousresearch/hermes-agent:X.Y.Z@sha256:...   EGRESS_IMAGE=ubuntu/squid:X.Y@sha256:...
 # (export them, or put them in deploy/hermes/.env, which is git-ignored). Until then Compose stops with the message below.
 #
-# Runs by hand, never as a gateway, so no port is published:
+# Two ways to run it, never both at once (Hermes allows one gateway per data volume), and neither publishes a port:
 #   docker compose -f deploy/hermes/compose.yaml run --rm hermes setup   # once; the owner types the model and Tavily keys
-#   (the Content Studio token goes in ~/.hermes-secrets/content_studio_token, mode 600; see the runbook)
-#   docker compose -f deploy/hermes/compose.yaml run --rm hermes chat    # one pilot session
+#   docker compose -f deploy/hermes/compose.yaml up -d gateway           # phase 6 (ADR-0021): Telegram, long polling, cron
+#   docker compose -f deploy/hermes/compose.yaml exec gateway hermes chat   # a terminal session inside the running gateway
+#   docker compose -f deploy/hermes/compose.yaml run --rm hermes chat    # a hand session, only while the gateway is down
 #   docker compose -f deploy/hermes/compose.yaml down                    # stop everything
+# Secrets are files on the Mac (mode 600, see the runbook): ~/.hermes-secrets/content_studio_token and
+# ~/.hermes-secrets/cloudflare_access. The Telegram bot token lives in the volume's .env, typed in `hermes gateway setup`.
 name: prasetya-hermes
 
-services:
-  hermes:
+x-hermes: &hermes
     image: ${HERMES_IMAGE:?Pin nousresearch/hermes-agent:X.Y.Z@sha256:... after the approved pull (docs/runbooks/content-studio-hermes.md)}
-    stdin_open: true
-    tty: true
     volumes:
       # All Hermes state (keys, config.yaml, sessions, its control socket) in a Docker volume, not a Mac folder:
       # Docker Desktop does not carry chmod through to sockets on bind mounts, so the gateway socket shows 0755 and
@@ -23,9 +23,9 @@ services:
       - hermes-data:/opt/data
       # The MCP adapter, read-only. Hermes runs it as a stdio server (config.example.yaml).
       - ./bridge:/opt/bridge:ro
-    # The Content Studio token, out of config.yaml: a file on the Mac (mode 600), mounted read-only at
-    # /run/secrets/content_studio_token and read by the adapter through CONTENT_STUDIO_TOKEN_FILE.
-    secrets: [content_studio_token]
+    # The Content Studio token and the Cloudflare Access service token, out of config.yaml: files on the Mac (mode 600),
+    # mounted read-only under /run/secrets/ and read by the adapter (CONTENT_STUDIO_TOKEN_FILE, CONTENT_STUDIO_ACCESS_FILE).
+    secrets: [content_studio_token, content_studio_access]
     environment:
       HTTP_PROXY: http://egress:3128
       HTTPS_PROXY: http://egress:3128
@@ -33,6 +33,11 @@ services:
       https_proxy: http://egress:3128
       NO_PROXY: ""
       no_proxy: ""
+      # Telegram through the same proxy, and no DNS-over-HTTPS or hard-coded IPs around it (ADR-0021 §3).
+      TELEGRAM_PROXY: http://egress:3128
+      HERMES_TELEGRAM_DISABLE_FALLBACK_IPS: "true"
+      # Cron schedules ("0 19 * * *") are read in the owner's time.
+      TZ: Asia/Jakarta
       # The image starts as root, remaps its `hermes` user to these ids, chowns /opt/data, then drops to that user
       # (s6-setuidgid). Set them to your Mac user in deploy/hermes/.env (`id -u`, `id -g`) so ~/.hermes stays yours.
       HERMES_UID: ${HERMES_UID:?Set HERMES_UID in deploy/hermes/.env (id -u)}
@@ -54,6 +59,18 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+services:
+  hermes:
+    <<: *hermes
+    stdin_open: true
+    tty: true
+
+  # Phase 6 (ADR-0021): the long-lived gateway for Telegram (outbound long polling only) and Hermes' cron.
+  gateway:
+    <<: *hermes
+    command: ["gateway", "run"]
+    restart: unless-stopped
 
   egress:
     image: ${EGRESS_IMAGE:?Pin ubuntu/squid:X.Y@sha256:... after the approved pull (docs/runbooks/content-studio-hermes.md)}
@@ -81,3 +98,5 @@ volumes:
 secrets:
   content_studio_token:
     file: ${HOME}/.hermes-secrets/content_studio_token
+  content_studio_access:
+    file: ${HOME}/.hermes-secrets/cloudflare_access

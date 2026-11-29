@@ -44,7 +44,7 @@ JSON over HTTP is trivial to fake in tests, needs no extra SDK, and lets Laravel
 
 ### 4. Read tools (`content:read`, idempotent)
 
-`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `find_similar_topics`, `get_weekly_planning_constraints`, `get_item_draft`.
+`get_brand_profile`, `get_content_rules`, `get_active_campaigns`, `get_approved_product_facts`, `get_recent_content`, `get_content_performance`, `find_similar_topics`, `get_weekly_planning_constraints`, `get_item_draft`, and `get_hermes_activity` (added by [ADR-0021](0021-hermes-on-telegram.md) §5, for reports).
 
 `get_upcoming_business_events` is **deferred (amended 2026-11-28)**: no table holds business events, and `get_active_campaigns` already returns upcoming campaigns, the only dated pushes the platform knows. A calendar of events would need its own ADR. `find_similar_topics` is deterministic (normalized topic or title match), the same kind of check as the rule check's topic spacing; embeddings may attach later without changing the contract.
 
@@ -92,7 +92,7 @@ The API exposes **no** endpoint that approves, marks Ready, publishes, archives,
 - Hermes runs as a pinned-image container via Compose; its data lives outside the repo, in a Docker volume (amended 2026-11-28: a Mac bind mount breaks Hermes' private control socket). The Content Studio token is a Compose secret from a mode-600 file, never in its config. No key in `compose.yaml` or Laravel `.env`; secrets are injected at run time.
 - Hermes calls `http://host.docker.internal:8000/api/internal/content/...` (the `php artisan serve` port) with a local-only token created by `php artisan hermes:token`, which the owner pastes into the Hermes secret store.
 - The internal route group is gated by config `content.hermes.enabled`; when off (the default) every `/api/internal/*` route returns `404`, so a misconfigured or absent Hermes changes nothing.
-- No permanent scheduler and no risky tools in phase 5; runs are started by hand.
+- No permanent scheduler and no risky tools in phase 5; runs are started by hand. **Amended by [ADR-0021](0021-hermes-on-telegram.md) (phase 6):** Hermes runs as a long-lived gateway with Telegram (owner only, long polling, no port) and its own cron for the daily report and a paused weekly plan; the other risky tools stay off.
 - **Amended 2026-11-28 (phase 4):**
   - The image is pinned by `X.Y.Z` tag *and* digest. The container publishes no port (gateway, dashboard, or webapp), runs non-root with `no-new-privileges` and all capabilities dropped, has CPU and memory limits, and mounts only `~/.hermes` and the adapter, read-only.
   - Of Hermes' built-in tools only web search (Tavily) stays. Terminal, file, code execution, browser, messaging, and memory are disabled, because Laravel is the source of truth.

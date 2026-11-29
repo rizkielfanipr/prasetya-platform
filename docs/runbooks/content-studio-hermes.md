@@ -133,27 +133,93 @@ Any one of these stops Hermes, and Content Studio keeps working by hand:
 
 Keep the `prasetya-hermes_hermes-data` volume until it has been reviewed. Remove everything with `docker compose -f deploy/hermes/compose.yaml down -v` (this deletes the volume), `rm -r ~/.hermes-secrets`, and the old `~/.hermes` folder from the first attempt, which still holds the model and Tavily keys.
 
-## Production route (ADR-0020)
+## Production route
 
-Until a private route exists (Tailscale, if SumoPod confirms it is allowed, otherwise Cloudflare Access), production keeps `CONTENT_HERMES_ENABLED=false`, so every `/api/internal/*` route answers 404. For a session:
+### Private route (ADR-0021 §4)
 
-1. On the VPS as `deploy`: set `CONTENT_HERMES_ENABLED=true` in `/var/www/platform/shared/.env`, then `php8.4 current/artisan config:cache`.
-2. On the Mac: in Hermes' `config.yaml`, point `CONTENT_STUDIO_URL` at `https://platform.prasetyawebworks.web.id`, use a token issued **on production** (`hermes:token`), and allow that host in `deploy/hermes/egress/allowlist.txt`.
-3. When the session ends (`/exit`): set the flag back to `false` and run `config:cache` again.
+Production keeps `CONTENT_HERMES_ENABLED=true`; the route itself is private.
 
-Set up on 2026-11-29:
+- **Public host:** `https://platform.prasetyawebworks.web.id/api/internal/*` answers 404 in Nginx (`deploy/vps/nginx/platform.conf`), even with a valid bearer token.
+- **Private host:** Hermes calls `https://hermes-api.prasetyawebworks.web.id`, which exists only as a Cloudflare Tunnel. On the VPS:
+  - `cloudflared-hermes.service` runs the tunnel, outbound only;
+  - the token is in `/etc/cloudflared/hermes.env` (root, mode 600, `TUNNEL_TOKEN=…`);
+  - the tunnel forwards to the loopback listener in `deploy/vps/nginx/hermes-api.conf`, which serves only `/api/internal/`.
+- **Cloudflare Access** in front of the hostname allows only the service token `hermes-mac`. The adapter sends it from `~/.hermes-secrets/cloudflare_access`, which holds two lines: the client id, then the client secret. Compose mounts that file as `/run/secrets/content_studio_access`, and `config.yaml` names it as `CONTENT_STUDIO_ACCESS_FILE`.
+
+**Set up (each secret typed by the owner):**
+
+1. Zero Trust → Networks → Tunnels → *Create a tunnel* (Cloudflared) → name `hermes`. Copy the token from the install command, then on the VPS:
+   ```sh
+   sudo install -d -m 700 /etc/cloudflared
+   read -rsp "Tunnel token: " T; echo; printf 'TUNNEL_TOKEN=%s\n' "$T" | sudo tee /etc/cloudflared/hermes.env >/dev/null; unset T
+   sudo chmod 600 /etc/cloudflared/hermes.env
+   ```
+   Then add the public hostname `hermes-api.prasetyawebworks.web.id` → `HTTP` `127.0.0.1:8081`.
+2. Zero Trust → Access → Service auth → *Create service token* `hermes-mac`. Write its client id and secret into `~/.hermes-secrets/cloudflare_access` (two lines, mode 600).
+3. Zero Trust → Access → Applications → *Self-hosted* `hermes-api.prasetyawebworks.web.id`. Add one policy with action **Service Auth** that includes the service token `hermes-mac`, and nothing else.
+4. Install `cloudflared` from Cloudflare's apt repository, the vhost, the 404, and the unit, then `systemctl enable --now cloudflared-hermes`.
+5. In the volume's `config.yaml`:
+   - `CONTENT_STUDIO_URL: "https://hermes-api.prasetyawebworks.web.id"`;
+   - the `CONTENT_STUDIO_ACCESS_FILE` line;
+   - `get_hermes_activity` in `tools.include`.
+
+**Check:**
+- Through the adapter, `get_brand_profile` answers (see *Check the route without a model* below).
+- `curl -s -o /dev/null -w '%{http_code}' -X POST https://hermes-api.prasetyawebworks.web.id/api/internal/content/tools/get_brand_profile` without the Access headers is refused by Cloudflare.
+- The same path on `platform` answers 404.
+
+**Fallback, by hand, if the tunnel is down:**
+1. Remove the `location ^~ /api/internal/` 404 from the `platform` vhost.
+2. Add `platform.prasetyawebworks.web.id` to the egress allowlist.
+3. Point `CONTENT_STUDIO_URL` at it for one session.
+4. Undo all three afterwards.
+
+**Set up on 2026-11-29:**
 - **Token:** `hermes-mac-production` (`01M8JM45…`), acting as `admin`, with all four abilities. It was written straight from the SSH output into `~/.hermes-secrets/content_studio_token` and never shown. The local token is kept as `content_studio_token.local`.
 - **Brand Knowledge:** WEBWORKS v1 on production is the same text as the local v1.
-- **Back to local:** copy `content_studio_token.local` over `content_studio_token`, and set `CONTENT_STUDIO_URL` in the volume's `config.yaml` back to `http://host.docker.internal:8000`.
+- **Back to local:**
+  - copy `content_studio_token.local` over `content_studio_token`;
+  - set `CONTENT_STUDIO_URL` back to `http://host.docker.internal:8000`;
+  - remove the `CONTENT_STUDIO_ACCESS_FILE` line from the volume's `config.yaml`.
 - **Check the route without a model:** pipe one JSON-RPC `tools/call` (`get_brand_profile`) into the adapter in a one-off container, with `HTTPS_PROXY=http://egress:3128`.
 
-The flag commands, as `ubuntu` on the VPS:
+## Telegram (ADR-0021, phase 6)
+
+Hermes runs as the `gateway` service and answers only the owner's Telegram account. Long polling is outbound only, so no port is opened. It still writes only proposals and drafts; accepting, approving, and publishing stay in the back office.
+
+**Set up:**
+1. In Telegram:
+   - @BotFather → `/newbot`, a name, and a username ending in `bot`. Copy the token.
+   - @userinfobot → your numeric user ID.
+2. Run `docker compose -f deploy/hermes/compose.yaml run --rm hermes gateway setup` with the gateway stopped, and choose Telegram. Paste the bot token, and give your user ID as the only allowed user. Both go to the volume's `.env`. Never set `GATEWAY_ALLOW_ALL_USERS`, add groups, or approve pairing codes.
+3. Make the Mac keep it running:
+   - Docker Desktop → *Start Docker Desktop when you sign in*;
+   - macOS → *Prevent automatic sleeping on power adapter when the display is off*.
+4. `docker compose -f deploy/hermes/compose.yaml up -d gateway`, then send the bot a message. In the chat, send `/sethome` so cron results come to you.
+5. From now on, sessions in a terminal go *into* the gateway: `docker compose -f deploy/hermes/compose.yaml exec gateway hermes chat`. `compose run --rm hermes …` would start a second gateway on the same volume, so use it only while the gateway is down (`docker compose … stop gateway`).
+
+**Cron jobs** (inside the gateway; the container clock is Asia/Jakarta):
 
 ```sh
-sudo -u deploy sed -i 's/^CONTENT_HERMES_ENABLED=false$/CONTENT_HERMES_ENABLED=true/' /var/www/platform/shared/.env   # on; swap the values for off
-sudo -u deploy php8.4 /var/www/platform/current/artisan config:cache
+docker compose -f deploy/hermes/compose.yaml exec gateway hermes cron create "0 19 * * *" "Gunakan skill content-strategist. Buat laporan harian untuk WEBWORKS dengan get_hermes_activity (hours 24)." --deliver telegram --name laporan-harian
+docker compose -f deploy/hermes/compose.yaml exec gateway hermes cron create "0 10 * * 1" "Gunakan skill content-strategist. Buat usulan rencana konten WEBWORKS untuk minggu depan, 2 hari sekali, lalu laporkan ringkasannya." --deliver telegram --name usulan-mingguan
 ```
 
-## To be written in phase 5
+The weekly plan stays **paused** until the owner has reviewed two or three hand-asked weeks (ADR-0021 §7). Pause it right after creating it, with the pause command `hermes cron --help` shows; the exact schedule syntax and the pause command are to verify in the spike.
 
-Install and first run (local), VPS setup, backup and restore of the volume, credential rotation, image upgrade and rollback, provider outage, and budget incident.
+**Revoke, when the phone, Telegram account, or Mac may be compromised:**
+1. BotFather → `/revoke` (the bot token).
+2. On the VPS: `php8.4 artisan hermes:token --revoke=<public id>` (the Content Studio token).
+3. Zero Trust → Service auth → revoke `hermes-mac`.
+4. `docker compose … stop gateway`.
+
+**Hermes is silent:**
+- Is the Mac awake, with Docker running? Check `docker compose -f deploy/hermes/compose.yaml ps gateway` and `logs --tail 50 gateway`.
+- Does the egress log show `api.telegram.org` CONNECTs?
+- On the VPS: `systemctl status cloudflared-hermes`, and the Nginx `access.log` on the loopback listener.
+- Did the model provider refuse? The gateway log names it.
+- `hermes:runs` on the VPS shows whether a run is stuck open.
+
+## To be written
+
+Backup and restore of the Hermes volume, credential rotation on a schedule, image upgrade and rollback, provider outage, and budget incident.

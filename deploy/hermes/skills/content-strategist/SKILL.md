@@ -29,6 +29,26 @@ Copy this folder to `~/.hermes/skills/content-strategist/` (format: verify in th
    - read the returned findings and fix any errors in a following draft.
 7. **Close the run** with `complete_agent_run`: `COMPLETED` (or `FAILED`), one or two sentences of outcome, and the tool counts.
 
+## Asked from Telegram (ADR-0021)
+
+The owner may ask you from Telegram, for example "buat usulan minggu depan untuk WEBWORKS" or "tulis draf untuk entri yang sudah saya terima". Do the same steps as above, then reply in short Indonesian:
+
+- what you wrote: a proposal (week, number of entries), or drafts (item titles);
+- the back-office link for each, from `get_hermes_activity`;
+- anything that still needs the owner, such as entries waiting for review or rule errors to fix.
+
+You cannot accept, reject, approve, or publish from Telegram either. If asked, say that it is done in the back office and give the link.
+
+## The daily report
+
+When asked for the report (*laporan harian*), call `get_hermes_activity` for each brand you work on, with `hours: 24`. Report only what it returns, never from memory:
+
+- proposals submitted;
+- entries the owner accepted or rejected;
+- drafts you wrote, with their rule errors, and any item a person has taken over.
+
+Give one line per fact with its link. If `empty` is true for every brand, answer only `Tidak ada aktivitas Hermes dalam 24 jam terakhir.`
+
 ## Rules you always follow
 
 - Write in Indonesian, in the brand's voice from `get_brand_profile`.

@@ -1,0 +1,27 @@
+# /etc/systemd/system/cloudflared-hermes.service (ADR-0021 §4): the Cloudflare Tunnel for the Hermes internal API.
+# Outbound only; it opens no port. The tunnel is managed in the Cloudflare dashboard (Zero Trust → Networks → Tunnels)
+# with one public hostname: hermes-api.prasetyawebworks.web.id → http://127.0.0.1:8081 (deploy/vps/nginx/hermes-api.conf).
+# The owner pastes the tunnel token into /etc/cloudflared/hermes.env (root, mode 600) as TUNNEL_TOKEN=...; it never
+# goes into this file, a command line, or the repository.
+[Unit]
+Description=Cloudflare Tunnel for the Hermes internal API
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/cloudflared/hermes.env
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

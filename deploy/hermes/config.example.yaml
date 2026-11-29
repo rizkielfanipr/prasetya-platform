@@ -49,10 +49,13 @@ mcp_servers:
     args: ["-I", "/opt/bridge/content_studio_mcp.py"]
     # Stdio servers get a filtered environment, so everything the adapter needs is listed here.
     env:
-      # Local Laravel. Production: "https://platform.prasetyawebworks.web.id" (runbook, "Production route").
+      # Local Laravel. Production: "https://hermes-api.prasetyawebworks.web.id", the private route (ADR-0021 §4).
       CONTENT_STUDIO_URL: "http://host.docker.internal:8000"
       # The token is a Compose secret (compose.yaml), never written here.
       CONTENT_STUDIO_TOKEN_FILE: "/run/secrets/content_studio_token"
+      # Production only: the Cloudflare Access service token (two lines: client id, client secret). Remove this line
+      # for the local Laravel, because a configured but missing file stops every call.
+      CONTENT_STUDIO_ACCESS_FILE: "/run/secrets/content_studio_access"
       HTTP_PROXY: "http://egress:3128"
       HTTPS_PROXY: "http://egress:3128"
     tools:
@@ -67,6 +70,7 @@ mcp_servers:
         - find_similar_topics
         - get_weekly_planning_constraints
         - get_item_draft
+        - get_hermes_activity
         - submit_research
         - submit_weekly_plan_draft
         - submit_revision_draft

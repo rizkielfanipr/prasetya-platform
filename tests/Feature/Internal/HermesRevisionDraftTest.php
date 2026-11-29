@@ -142,3 +142,31 @@ it('marks recent content Hermes may still write on', function (): void {
     $after = collect(test()->withToken($this->hermes)->postJson('/api/internal/content/tools/get_recent_content', ['brand_code' => 'WEBWORKS'])->json('data.items'))->keyBy('id');
     expect($after[$this->item->public_id])->toMatchArray(['from_hermes' => true, 'writable_by_hermes' => false]);
 });
+
+it('reports the proposal, the decision, and the draft as facts with links, for its own brand and window only', function (): void {
+    revisionDraft(['caption' => 'Website lambat bikin pelanggan pergi.'])->assertCreated();
+    $activity = fn (string $brand = 'WEBWORKS', int $hours = 24): TestResponse => test()->withToken(test()->hermes)
+        ->postJson('/api/internal/content/tools/get_hermes_activity', ['brand_code' => $brand, 'hours' => $hours]);
+
+    $data = $activity()->assertOk()->json('data');
+
+    expect($data['empty'])->toBeFalse()
+        ->and($data['proposals'])->toHaveCount(1)
+        ->and($data['proposals'][0])->toMatchArray(['entries' => 1, 'status' => 'REVIEWED'])
+        ->and($data['proposals'][0]['url'])->toContain('/content/proposals/')
+        ->and($data['decisions'])->toHaveCount(1)
+        ->and($data['decisions'][0])->toMatchArray(['decision' => 'ACCEPTED', 'item_id' => $this->item->public_id, 'title' => 'Kenapa website lambat merugikan'])
+        ->and($data['decisions'][0]['url'])->toEndWith('/content/items/'.$this->item->public_id)
+        ->and($data['drafts'])->toHaveCount(1)
+        ->and($data['drafts'][0])->toMatchArray(['item_id' => $this->item->public_id, 'revision' => 2, 'is_active_revision' => true, 'taken_over_by_person' => false, 'item_status' => 'DRAFT'])
+        ->and($data['drafts'][0]['rule_errors'])->toBeInt()
+        ->and(json_encode($data))->not->toContain($this->writer->name);
+
+    ContentBrand::factory()->create(['code' => 'OTHER', 'name' => 'Brand Lain']);
+    expect($activity('OTHER')->assertOk()->json('data.empty'))->toBeTrue();
+
+    $this->travel(25)->hours();
+    expect($activity()->json('data.empty'))->toBeTrue()
+        ->and($activity(hours: 48)->json('data.drafts'))->toHaveCount(1);
+    $activity(hours: 169)->assertUnprocessable();
+});

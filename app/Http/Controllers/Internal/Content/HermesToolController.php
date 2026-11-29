@@ -11,6 +11,7 @@ use App\Domain\Content\Hermes\Tools\ReadActiveCampaigns;
 use App\Domain\Content\Hermes\Tools\ReadBrandProfile;
 use App\Domain\Content\Hermes\Tools\ReadContentPerformance;
 use App\Domain\Content\Hermes\Tools\ReadContentRules;
+use App\Domain\Content\Hermes\Tools\ReadHermesActivity;
 use App\Domain\Content\Hermes\Tools\ReadItemDraft;
 use App\Domain\Content\Hermes\Tools\ReadProductFacts;
 use App\Domain\Content\Hermes\Tools\ReadRecentContent;
@@ -107,6 +108,13 @@ final class HermesToolController
         $validated = $request->validate([...self::BASE, 'item_id' => ['required', 'string', 'max:26']]);
 
         return ApiResponse::success($read($this->brand($request, $validated), $validated['item_id']));
+    }
+
+    public function hermesActivity(Request $request, ReadHermesActivity $read): JsonResponse
+    {
+        $validated = $request->validate([...self::BASE, 'hours' => ['nullable', 'integer', 'between:1,168']]);
+
+        return ApiResponse::success($read($this->brand($request, $validated), (int) ($validated['hours'] ?? 24)));
     }
 
     /** @param  array<string, mixed>  $validated */
