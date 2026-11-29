@@ -141,6 +141,19 @@ Until a private route exists (Tailscale, if SumoPod confirms it is allowed, othe
 2. On the Mac: in Hermes' `config.yaml`, point `CONTENT_STUDIO_URL` at `https://platform.prasetyawebworks.web.id`, use a token issued **on production** (`hermes:token`), and allow that host in `deploy/hermes/egress/allowlist.txt`.
 3. When the session ends (`/exit`): set the flag back to `false` and run `config:cache` again.
 
+Set up on 2026-11-29:
+- **Token:** `hermes-mac-production` (`01M8JM45…`), acting as `admin`, with all four abilities. It was written straight from the SSH output into `~/.hermes-secrets/content_studio_token` and never shown. The local token is kept as `content_studio_token.local`.
+- **Brand Knowledge:** WEBWORKS v1 on production is the same text as the local v1.
+- **Back to local:** copy `content_studio_token.local` over `content_studio_token`, and set `CONTENT_STUDIO_URL` in the volume's `config.yaml` back to `http://host.docker.internal:8000`.
+- **Check the route without a model:** pipe one JSON-RPC `tools/call` (`get_brand_profile`) into the adapter in a one-off container, with `HTTPS_PROXY=http://egress:3128`.
+
+The flag commands, as `ubuntu` on the VPS:
+
+```sh
+sudo -u deploy sed -i 's/^CONTENT_HERMES_ENABLED=false$/CONTENT_HERMES_ENABLED=true/' /var/www/platform/shared/.env   # on; swap the values for off
+sudo -u deploy php8.4 /var/www/platform/current/artisan config:cache
+```
+
 ## To be written in phase 5
 
 Install and first run (local), VPS setup, backup and restore of the volume, credential rotation, image upgrade and rollback, provider outage, and budget incident.

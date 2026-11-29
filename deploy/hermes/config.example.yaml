@@ -49,6 +49,7 @@ mcp_servers:
     args: ["-I", "/opt/bridge/content_studio_mcp.py"]
     # Stdio servers get a filtered environment, so everything the adapter needs is listed here.
     env:
+      # Local Laravel. Production: "https://platform.prasetyawebworks.web.id" (runbook, "Production route").
       CONTENT_STUDIO_URL: "http://host.docker.internal:8000"
       # The token is a Compose secret (compose.yaml), never written here.
       CONTENT_STUDIO_TOKEN_FILE: "/run/secrets/content_studio_token"
