@@ -5,6 +5,17 @@
 - Decision: [ADR-0022](decisions/0022-post-images-ai-background-brand-template.md)
 - Depends on: [ADR-0011](decisions/0011-content-studio-authority-boundary.md), [`runbooks/content-studio-ai.md`](runbooks/content-studio-ai.md) (the `content-ai` queue), [`../../prasetya-webworks/docs/design.md`](../../prasetya-webworks/docs/design.md) (WEBWORKS visual language)
 
+> **As built (2026-11-29):**
+> - **Templates** are PHP classes that write the SVG, one per layout in `app/Domain/Content/Images/Templates`. Fonts, logos, and colours live in `resources/content-brands/WEBWORKS/`, and the fonts are the official static TTFs from Google Fonts.
+> - **Choosing a candidate** saves it through `SaveContentRevision`, exactly like an upload. A Draft revision is updated in place, and a frozen one is copied, instead of always making N+1.
+> - **A template-only request** makes one candidate at no cost.
+> - **Template previews** are `public/images/content-templates/webworks/*.png`.
+> - **Provider probe:**
+>   - `ratio: portrait` → 1024×1536 PNG, about 20 s, 1 Coin;
+>   - `4:5` and `2:3` → 400 (not billed);
+>   - `auto` → 1536×1024.
+>   - Both sample backgrounds had no text, letters, or logos, and kept the cream, navy, and orange palette.
+
 > From a post's page, a person picks a brand template, checks the words that go on the image, and gets a few candidate images in about a minute. Each candidate is an AI background with no text, inside the brand's template, which carries the exact words and the logo. The person picks one, and it becomes the post's image in a new revision, like an upload. Nothing is chosen, marked Ready, or posted automatically.
 
 ## Goal and exit

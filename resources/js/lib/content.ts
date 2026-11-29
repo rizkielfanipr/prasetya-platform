@@ -126,6 +126,14 @@ export const generationStatuses: Record<GenerationStatus, StatusDefinition> = {
     DISCARDED: { label: 'Tidak diterapkan', tone: 'neutral', icon: NoSymbolIcon },
 };
 
+export const imageGenerationStatuses: Record<GenerationStatus, StatusDefinition> = {
+    QUEUED: { label: 'Menunggu antrean', tone: 'info', icon: ClockIcon },
+    RUNNING: { label: 'Gambar sedang dibuat', tone: 'info', icon: ClockIcon },
+    SUCCEEDED: { label: 'Kandidat siap dipilih', tone: 'success', icon: CheckCircleIcon },
+    FAILED: { label: 'Gagal', tone: 'danger', icon: XCircleIcon },
+    DISCARDED: { label: 'Tidak diterapkan', tone: 'neutral', icon: NoSymbolIcon },
+};
+
 /** $0.00123 for small AI costs; cents are not enough. */
 export function formatUsd(amount: number): string {
     return `$${amount < 0.01 && amount > 0 ? amount.toFixed(5) : amount.toFixed(2)}`;

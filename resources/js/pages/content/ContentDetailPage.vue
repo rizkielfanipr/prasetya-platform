@@ -18,6 +18,7 @@ import type {
     DetailSurface,
     InsightSnapshot,
     ItemAi,
+    ItemImages,
     PlanOptions,
     ResearchSource,
     RuleFinding,
@@ -40,6 +41,7 @@ const props = defineProps<{
     hermesDraft: boolean;
     planOptions: PlanOptions | null;
     ai: ItemAi | null;
+    images: ItemImages | null;
     postedRevision: ContentRevision | null;
     insights: InsightSnapshot[] | null;
     archive: ArchiveEvidence | null;
@@ -90,6 +92,7 @@ const editing = computed(() => props.item.status === 'DRAFT' || (props.item.stat
                 :brand-rules-version="brandRulesVersion"
                 :hermes-draft="hermesDraft"
                 :ai="ai"
+                :images="images"
                 :references="references"
                 :editing-ready="item.status === 'READY'"
                 @cancel-edit="editingReady = false"

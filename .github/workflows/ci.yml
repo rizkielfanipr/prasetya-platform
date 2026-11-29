@@ -53,6 +53,9 @@ jobs:
         run: npm run build
       - name: Fresh migration and seed on MySQL
         run: php artisan migrate:fresh --seed --force --no-interaction
+      # librsvg renders the post-image templates (ADR-0022); without it the render test is skipped.
+      - name: Install librsvg
+        run: sudo apt-get install -y --no-install-recommends librsvg2-bin
       - name: Backend tests
         run: vendor/bin/pest
       - name: Hermes MCP adapter tests

@@ -128,6 +128,29 @@ php artisan content:status-audit --json   # counts only, never content text
 
 Rollback: `php artisan migrate:rollback --step=1 --force` together with the previous release. Statuses return as `READY`→`APPROVED` and `ARCHIVED`→`REJECTED`; review states are not reconstructed, and no approval is created. A post marked Ready after the migration therefore shows in the audit as `APPROVED` without an approval, and the previous release will not let it be posted until someone approves it. Migrating forward again restores it as Ready.
 
+## Post images (ADR-0022)
+
+**Buat gambar dari template** on a Draft makes candidate images:
+- a brand template (`app/Domain/Content/Images/Templates`, with assets in `resources/content-brands/<CODE>/`) draws every word and the logo;
+- an optional AI background from KelontongAI's Image API fills the picture.
+
+A person chooses a candidate with **Pakai gambar ini**, which saves it exactly like an upload: a new revision when needed, audited as `content.revised` and `content.image_chosen`, and Hermes stays off the item afterwards.
+
+- **Without a provider** (`CONTENT_IMAGE_PROVIDER=none`), template-only layouts (`langkah`, and `ajakan` without a picture) still work, at no cost.
+- **To enable AI backgrounds,** set the following and run `config:cache`:
+  - `CONTENT_IMAGE_PROVIDER=kelontong`;
+  - `CONTENT_IMAGE_API_KEY`: the owner's own `platform-gambar` key, never Hermes' or the copy key; KelontongAI's account-wide *Gambar Chat* stays off;
+  - `CONTENT_IMAGE_RATIO=portrait`. Probed 2026-11-29: `portrait` gives 1024×1536 and `auto` gives 1536×1024, while `4:5` and `2:3` are refused with 400. A refused call is not billed, and a good one took about 20 s for 1 Coin.
+- **Requests and cost:**
+  - one Image API call per candidate (2 per request), each with `Idempotency-Key` = generation id + position, so a retried job is never billed twice;
+  - HTTP 202 is followed by request id for up to `CONTENT_IMAGE_POLL_SECONDS`;
+  - the cost is `billed_coins` × `CONTENT_IMAGE_RUPIAH_PER_COIN` (300), and `CONTENT_IMAGE_MONTHLY_BUDGET` (Rp 50.000) refuses a request the month cannot cover.
+- **Rendering:**
+  - `rsvg-convert` (librsvg) uses only the brand's fonts, through a private fontconfig file;
+  - the server and CI need `librsvg2-bin`; a Mac needs `brew install librsvg`, or `CONTENT_IMAGE_RENDERER=fake` for a plain placeholder.
+- **The job** runs on the `content-ai` worker and can take `(timeout + poll) × candidates + 60` seconds (480 by default). Production therefore sets `DB_QUEUE_RETRY_AFTER=600`, above the job's timeout.
+- **A request still queued or running after 15 minutes** is closed as `stalled` on the next request, like copy runs.
+
 ## Switch or roll back
 
 - Switch provider or model: change the `.env` values, `php artisan config:clear`, run `content:eval-copy`.

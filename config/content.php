@@ -46,6 +46,28 @@ return [
     ],
 
     // Domain policy for research sources. Blocked domains are dropped; an allowlist, when set, is the only source.
+    // Post images (ADR-0022): an AI background inside a brand template from resources/content-brands/<CODE>/.
+    'images' => [
+        // none: template-only images; fake: local and tests, no cost; kelontong: KelontongAI's Image API.
+        'provider' => env('CONTENT_IMAGE_PROVIDER', 'none'),
+        'base_url' => env('CONTENT_IMAGE_BASE_URL', 'https://api.kelontongai.id/v1'),
+        'api_key' => env('CONTENT_IMAGE_API_KEY'),
+        'model' => env('CONTENT_IMAGE_MODEL', 'gpt-image-2.5'),
+        'ratio' => env('CONTENT_IMAGE_RATIO', 'portrait'),
+        // Candidates per request with a background; a template-only request makes one.
+        'candidates' => 2,
+        'timeout_seconds' => (int) env('CONTENT_IMAGE_TIMEOUT', 90),
+        // How long a 202 (still processing) is followed before the candidate counts as failed.
+        'poll_seconds' => (int) env('CONTENT_IMAGE_POLL_SECONDS', 120),
+        'rupiah_per_coin' => (int) env('CONTENT_IMAGE_RUPIAH_PER_COIN', 300),
+        // Coins one image is expected to cost, to refuse a request the budget cannot cover before it is made.
+        'coins_per_image' => (float) env('CONTENT_IMAGE_COINS_PER_IMAGE', 1),
+        'monthly_budget_rupiah' => (int) env('CONTENT_IMAGE_MONTHLY_BUDGET', 50000),
+        // rsvg (librsvg on the server and in CI) or fake (a plain PNG, for tests and a Mac without librsvg).
+        'renderer' => env('CONTENT_IMAGE_RENDERER', 'rsvg'),
+        'rsvg_convert' => env('CONTENT_RSVG_CONVERT', 'rsvg-convert'),
+    ],
+
     'research' => [
         'blocked_domains' => array_filter(explode(',', (string) env('CONTENT_RESEARCH_BLOCKED_DOMAINS', ''))),
         'allowed_domains' => array_filter(explode(',', (string) env('CONTENT_RESEARCH_ALLOWED_DOMAINS', ''))),
