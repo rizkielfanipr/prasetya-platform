@@ -220,6 +220,26 @@ The weekly plan stays **paused** until the owner has reviewed two or three hand-
 - Did the model provider refuse? The gateway log names it.
 - `hermes:runs` on the VPS shows whether a run is stuck open.
 
+## Stock analysis (ADR-0023)
+
+Hermes reads Prasetya Invest through `bridge/stock_analysis_mcp.py`: four GET tools, no writes, no scans. The invest API must be running on the Mac (`127.0.0.1:8010`, its own repository) and its weekday scan job installed (invest `docs/runbooks/daily-scan.md`).
+
+**Enable:**
+1. Copy the `stock_analysis` block from `config.example.yaml` into the volume's `config.yaml` under `mcp_servers`, next to `content_studio`.
+2. Copy `skills/stock-analyst/` into the volume's skills folder, the same way as `content-strategist`.
+3. Restart so squid reads the new rule (GET and HEAD to port 8010 only) and Hermes loads the server:
+   `docker compose -f deploy/hermes/compose.yaml restart egress gateway`
+4. Check in Telegram: "Analisis ASII". The answer must start with the shadow-mode notice and name the data date.
+5. Create the weekday brief:
+
+```sh
+docker compose -f deploy/hermes/compose.yaml exec gateway hermes cron create "0 17 * * 1-5" "Gunakan skill stock-analyst. Kirim brief saham harian sesuai bagian 'The weekday brief'." --deliver telegram --name brief-saham
+```
+
+**Verify the write block:** from inside the gateway, a POST to `http://host.docker.internal:8010/api/v1/scans` through the proxy must be refused (HTTP 403 from squid), while a GET to `/ready` succeeds.
+
+**Disable:** remove the `stock_analysis` block, `hermes cron` delete `brief-saham`, and restart the gateway. Content Studio is unaffected either way.
+
 ## To be written
 
 Backup and restore of the Hermes volume, credential rotation on a schedule, image upgrade and rollback, provider outage, and budget incident.
