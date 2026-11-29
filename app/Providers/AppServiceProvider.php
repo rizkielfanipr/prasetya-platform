@@ -5,13 +5,20 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domain\Content\Ai\CopyModels;
+use App\Domain\Content\Contracts\BackgroundGenerator;
 use App\Domain\Content\Contracts\CopyGenerator;
+use App\Domain\Content\Contracts\ImageRenderer;
 use App\Domain\Content\Contracts\PageReader;
 use App\Domain\Payments\Contracts\NotificationVerifier;
 use App\Domain\Payments\Contracts\PaymentGateway;
 use App\Integrations\ContentAi\FakeCopyGenerator;
 use App\Integrations\ContentAi\OpenAiCompatibleCopyGenerator;
 use App\Integrations\ContentAi\UnconfiguredCopyGenerator;
+use App\Integrations\ContentImage\FakeBackgroundGenerator;
+use App\Integrations\ContentImage\FakeImageRenderer;
+use App\Integrations\ContentImage\KelontongBackgroundGenerator;
+use App\Integrations\ContentImage\RsvgImageRenderer;
+use App\Integrations\ContentImage\UnconfiguredBackgroundGenerator;
 use App\Integrations\ContentResearch\SafePageReader;
 use App\Integrations\Duitku\DuitkuClient;
 use App\Integrations\Duitku\DuitkuConfig;
@@ -54,6 +61,12 @@ class AppServiceProvider extends ServiceProvider
             'fake' => new FakeCopyGenerator,
             default => new UnconfiguredCopyGenerator,
         });
+        $this->app->singleton(BackgroundGenerator::class, static fn (): BackgroundGenerator => match (config('content.images.provider')) {
+            'kelontong' => new KelontongBackgroundGenerator,
+            'fake' => new FakeBackgroundGenerator,
+            default => new UnconfiguredBackgroundGenerator,
+        });
+        $this->app->bind(ImageRenderer::class, static fn (): ImageRenderer => config('content.images.renderer') === 'fake' ? new FakeImageRenderer : new RsvgImageRenderer);
     }
 
     public function boot(): void

@@ -1,0 +1,21 @@
+{
+    "source": "prasetya-webworks docs/design.md and public/images/prasetya-webworks-logo*.svg, main @ bee2dc4, taken 2026-11-29",
+    "domain": "prasetyawebworks.web.id",
+    "colors": {
+        "background": "#FFFAF4",
+        "foreground": "#0F172A",
+        "primary": "#FF5100",
+        "accent": "#FFE2CF",
+        "secondary": "#FFF1E8",
+        "border": "#EADED5",
+        "muted": "#646464"
+    },
+    "fonts": {
+        "heading": { "family": "Raleway", "weight": 700, "file": "Raleway-700.ttf" },
+        "emphasis": { "family": "Raleway", "weight": 500, "style": "italic", "file": "Raleway-500Italic.ttf" },
+        "body": { "family": "Plus Jakarta Sans", "weight": 500, "file": "PlusJakartaSans-500.ttf" },
+        "label": { "family": "Plus Jakarta Sans", "weight": 600, "file": "PlusJakartaSans-600.ttf" },
+        "strong": { "family": "Plus Jakarta Sans", "weight": 700, "file": "PlusJakartaSans-700.ttf" }
+    },
+    "visual_guidance": "Warm, optimistic and professional. Cream, navy and orange; flat surfaces, generous whitespace, natural light."
+}

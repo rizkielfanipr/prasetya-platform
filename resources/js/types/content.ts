@@ -288,6 +288,60 @@ export interface ItemAi {
     current: GenerationRun | null;
 }
 
+/** A text slot of a post-image template (ADR-0022). `items` is the allowed count for a list. */
+export interface ImageSlot {
+    name: 'eyebrow' | 'headline' | 'emphasis' | 'subline' | 'points' | 'cta';
+    label: string;
+    kind: 'text' | 'list' | 'cta';
+    max: number;
+    required: boolean;
+    items: [number, number] | null;
+}
+
+export interface ImageTemplate {
+    code: string;
+    label: string;
+    description: string;
+    background: 'REQUIRED' | 'OPTIONAL' | 'NONE';
+    preview: string;
+    slots: ImageSlot[];
+}
+
+export interface ImageCandidate {
+    id: string;
+    url: string;
+    position: number;
+    chosen: boolean;
+}
+
+export interface ImageGeneration {
+    id: string;
+    status: GenerationStatus;
+    template: string;
+    withBackground: boolean;
+    costRupiah: number;
+    errorMessage: string | null;
+    createdAt: string;
+    finishedAt: string | null;
+    candidates: ImageCandidate[];
+}
+
+/** Buat gambar on a Draft (ADR-0022). Null outside Draft. */
+export interface ItemImages {
+    /** Why no image can be requested at all now, or null. */
+    unavailableReason: string | null;
+    /** Why an AI background cannot be requested now (template-only may still work), or null. */
+    backgroundUnavailableReason: string | null;
+    templates: ImageTemplate[];
+    ctas: string[];
+    defaults: { headline: string; visualDirection: string | null };
+    candidatesPerRequest: number;
+    costPerRequestRupiah: number;
+    budget: { spentRupiah: number; limitRupiah: number };
+    provider: string;
+    current: ImageGeneration | null;
+}
+
 /** The secondary surfaces of the detail page (ADR-0013), each opened by name. */
 export type DetailSurface = 'plan' | 'history' | 'returnToDraft' | 'archive';
 

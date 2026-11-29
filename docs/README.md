@@ -29,6 +29,7 @@ This directory is the engineering source of truth for Prasetya Platform. Product
 | [`hermes-phase-3b-plan.md`](hermes-phase-3b-plan.md) | Hermes phase 3b: revision drafts on accepted Hermes items, with a hand-off once a person writes | Implemented (ADR-0019) |
 | [`hermes-phase-4-plan.md`](hermes-phase-4-plan.md) | Hermes phase 4: local container runtime (pinned image, MCP stdio adapter, egress allowlist) and a shadow-mode pilot | Spike done; keys, setup, and pilot next |
 | [`hermes-phase-6-plan.md`](hermes-phase-6-plan.md) | Hermes phase 6: Telegram gateway on the Mac, daily reports from `get_hermes_activity`, and a private Cloudflare Tunnel route for the internal API | Accepted (ADR-0021); implementation next |
+| [`content-studio-image-plan.md`](content-studio-image-plan.md) | Post images: AI background inside a WEBWORKS brand template, rendered with librsvg on the VPS; a person chooses the candidate | Accepted (ADR-0022); template mock-ups next |
 | [`vps-deployment-plan.md`](vps-deployment-plan.md) | Phase 5: Prasetya Platform on the SumoPod VPS (hardening done; Nginx, PHP 8.4, MySQL, TLS, worker, backups, CI deploy, go-live checks) | Accepted (ADR-0020); server hardening done |
 | [`decisions/`](decisions/) | Architecture Decision Records (ADRs) for consequential technical choices | Active |
 | [`assets/`](assets/) | Approved visual references used by design documentation | Reference |

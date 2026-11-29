@@ -11,15 +11,19 @@ use App\Domain\Content\Actions\CreateContentItem;
 use App\Domain\Content\Actions\MarkContentPublished;
 use App\Domain\Content\Actions\MarkContentReady;
 use App\Domain\Content\Actions\RequestCopyGeneration;
+use App\Domain\Content\Actions\RequestImageGeneration;
 use App\Domain\Content\Actions\ReturnContentToDraft;
 use App\Domain\Content\Actions\SaveContentRevision;
 use App\Domain\Content\Actions\SaveTheme;
 use App\Domain\Content\Actions\UpdateContentDetails;
 use App\Domain\Content\ContentAvailability;
+use App\Domain\Content\Contracts\BackgroundGenerator;
 use App\Domain\Content\Enums\ContentStatus;
 use App\Domain\Content\Exceptions\ContentActionRefused;
 use App\Domain\Content\Exceptions\InvalidContentImage;
 use App\Domain\Content\Hermes\Support\HermesDraftPolicy;
+use App\Domain\Content\Images\ImageBudget;
+use App\Domain\Content\Images\PostTemplates;
 use App\Domain\Content\Models\ContentBrand;
 use App\Domain\Content\Models\ContentGenerationRun;
 use App\Domain\Content\Models\ContentItem;
@@ -30,6 +34,7 @@ use App\Domain\Content\Support\ContentPlan;
 use App\Domain\Content\Support\ContentRuleValidator;
 use App\Http\Presenters\ContentAiPresenter;
 use App\Http\Presenters\ContentBrandPresenter;
+use App\Http\Presenters\ContentImagePresenter;
 use App\Http\Presenters\ContentPresenter;
 use App\Http\Presenters\ContentResearchPresenter;
 use App\Http\Requests\BackOffice\Content\ContentRevisionRules;
@@ -77,7 +82,7 @@ final class ContentItemController
      * posting package; Published the posted revision and insight; Archived a read-only summary. Research, the full
      * revision history, AI runs, and the audit are loaded on demand by ContentItemEvidenceController.
      */
-    public function show(Request $request, ContentItem $item, ContentAvailability $availability, AuditTrail $trail, ContentRuleValidator $rules, RequestCopyGeneration $generation, HermesDraftPolicy $hermes): Response
+    public function show(Request $request, ContentItem $item, ContentAvailability $availability, AuditTrail $trail, ContentRuleValidator $rules, RequestCopyGeneration $generation, HermesDraftPolicy $hermes, RequestImageGeneration $images, PostTemplates $templates, BackgroundGenerator $backgrounds, ImageBudget $imageBudget): Response
     {
         $item->load([
             'brand.currentProfile', 'theme', 'campaign', 'creator', 'revisions:id,public_id,content_item_id,number',
@@ -110,6 +115,8 @@ final class ContentItemController
             'planOptions' => $editable ? ContentBrandPresenter::planOptions($item->brand) : null,
             // AI only writes Drafts, so only a Draft gets its availability and latest run; the run history is evidence.
             'ai' => $status === ContentStatus::Draft ? ['unavailableReason' => $generation->reason($item), 'current' => $this->latestRun($item)] : null,
+            // Buat gambar (ADR-0022): Draft only, like AI copy; candidates become the image only when a person chooses one.
+            'images' => $status === ContentStatus::Draft ? ContentImagePresenter::forItem($item, $active, $images, $templates, $backgrounds, $imageBudget) : null,
             // Evidence of the post comes from the revision that was posted, never from whatever revision is active now.
             'postedRevision' => $status === ContentStatus::Published && $item->publication !== null ? ContentPresenter::revision($item->publication->revision) : null,
             'insights' => $status === ContentStatus::Published

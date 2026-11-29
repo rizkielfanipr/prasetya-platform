@@ -9,6 +9,7 @@ use App\Http\Controllers\BackOffice\Content\ContentAiController;
 use App\Http\Controllers\BackOffice\Content\ContentAssetController;
 use App\Http\Controllers\BackOffice\Content\ContentBrandController;
 use App\Http\Controllers\BackOffice\Content\ContentCalendarController;
+use App\Http\Controllers\BackOffice\Content\ContentImageController;
 use App\Http\Controllers\BackOffice\Content\ContentInsightController;
 use App\Http\Controllers\BackOffice\Content\ContentItemController;
 use App\Http\Controllers\BackOffice\Content\ContentItemEvidenceController;
@@ -90,6 +91,10 @@ Route::middleware('auth')->group(function (): void {
 
     // AI copy drafts (ADR-0011, phase 3). Off unless configured; the result is always a draft revision.
     Route::post('content/items/{item:public_id}/generate', [ContentAiController::class, 'generate'])->middleware('throttle:20,1')->name('content.items.generate');
+    // Post images (ADR-0022): candidates for a Draft; a person chooses one, saved like an upload.
+    Route::post('content/items/{item:public_id}/images', [ContentImageController::class, 'store'])->middleware('throttle:10,1')->name('content.items.images.store');
+    Route::get('content/image-candidates/{candidate:public_id}', [ContentImageController::class, 'show'])->name('content.image-candidates.show');
+    Route::post('content/image-candidates/{candidate:public_id}/use', [ContentImageController::class, 'use'])->name('content.image-candidates.use');
     // Pengaturan AI moved to Pengaturan → Model AI (ADR-0017).
     Route::redirect('content/settings', '/settings/ai')->name('content.settings');
     // Referensi (ADR-0017): links added by hand and cited by the item; web research is no longer offered.

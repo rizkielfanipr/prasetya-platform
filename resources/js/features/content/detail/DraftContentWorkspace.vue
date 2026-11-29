@@ -5,12 +5,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { contentField } from '@/lib/content';
 import { formatNumber } from '@/lib/format';
 import { routes } from '@/lib/routes';
-import type { ContentActions, ContentItem, ContentLimits, ContentRevision, ItemAi, ResearchSource, RuleFinding } from '@/types/content';
+import type { ContentActions, ContentItem, ContentLimits, ContentRevision, ItemAi, ItemImages, ResearchSource, RuleFinding } from '@/types/content';
 import { useForm } from '@inertiajs/vue3';
 import { ExclamationTriangleIcon, SparklesIcon } from '@heroicons/vue/24/outline';
 import { computed, ref, watch } from 'vue';
 import BrandCheckSummary from './BrandCheckSummary.vue';
 import ContentAiAssistant from './ContentAiAssistant.vue';
+import ContentImageStudio from './ContentImageStudio.vue';
 import ContentMediaEditor from './ContentMediaEditor.vue';
 import ContentReadinessPanel from './ContentReadinessPanel.vue';
 import ContentReferences from './ContentReferences.vue';
@@ -34,6 +35,8 @@ const props = defineProps<{
     hermesDraft?: boolean;
     /** Null outside Draft: AI only writes Drafts. */
     ai: ItemAi | null;
+    /** Null outside Draft: images are made for a Draft only (ADR-0022). */
+    images: ItemImages | null;
     /** Null outside Draft: references are edited on a Draft only. */
     references: ResearchSource[] | null;
     editingReady: boolean;
@@ -190,6 +193,7 @@ function cancelEdit(): void {
                 :readonly="readonly"
                 :errors="{ image: errors.image, alt_text: errors.alt_text }"
             />
+            <ContentImageStudio v-if="images" :item="item" :revision="revision" :images="images" :prepare="prepareForAi" />
 
             <ContentReferences v-if="references" :item="item" :references="references" :readonly="readonly" />
 

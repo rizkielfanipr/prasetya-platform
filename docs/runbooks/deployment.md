@@ -75,7 +75,7 @@ The next push to `main` deploys again. Re-running an older CI run also works, bu
 
 Once, as `ubuntu` with `sudo`. Each step is confirmed with the owner first.
 
-1. **Packages:** `nginx`, `mysql-server`, `certbot`, `python3-certbot-nginx`, `rclone`, and from `ppa:ondrej/php`: `php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml php8.4-bcmath php8.4-intl php8.4-curl php8.4-zip php8.4-gd`.
+1. **Packages:** `nginx`, `mysql-server`, `certbot`, `python3-certbot-nginx`, `rclone`, `librsvg2-bin` (post images), and from `ppa:ondrej/php`: `php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml php8.4-bcmath php8.4-intl php8.4-curl php8.4-zip php8.4-gd`.
 2. **MySQL:** install `60-prasetya.cnf` and restart. Create the database `prasetya_platform` (`utf8mb4`) and a user `platform@localhost` with all privileges on it only. Generate its password on the server (`openssl rand -base64 30`) and put it straight into `shared/.env`.
 3. **User and folders:** `adduser --disabled-password deploy`; `/var/www/platform/{releases,shared/storage}` owned by `deploy`; `shared/.env` mode 600. Put the CI public key in `/home/deploy/.ssh/authorized_keys` and add `deploy` to `AllowUsers` in `/etc/ssh/sshd_config.d/00-prasetya-hardening.conf`. Install the sudoers file.
 4. **PHP-FPM:** install the pool, remove `www.conf`, `systemctl reload php8.4-fpm`.
@@ -107,7 +107,10 @@ DB_USERNAME=platform
 DB_PASSWORD=...                            # generated on the server
 SESSION_SECURE_COOKIE=true
 QUEUE_CONNECTION=database
-DB_QUEUE_RETRY_AFTER=180                   # above the AI job's timeout (2 × 60 s + 30 s)
+DB_QUEUE_RETRY_AFTER=600                   # above the longest content-ai job: images (90 s + 120 s) × 2 + 60 s
+CONTENT_IMAGE_PROVIDER=kelontong           # post images (ADR-0022); none = template-only
+CONTENT_IMAGE_API_KEY=...                  # the owner's platform-gambar key, typed on the server
+CONTENT_IMAGE_RATIO=portrait               # 1024×1536; 4:5 and 2:3 are refused (probe, 2026-11-29)
 PAYMENT_GATEWAY=duitku
 DUITKU_ENVIRONMENT=sandbox                 # production only after the sandbox checks pass
 DUITKU_MERCHANT_CODE=...
