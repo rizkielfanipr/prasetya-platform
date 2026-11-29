@@ -1,11 +1,11 @@
 # Phase 5: Prasetya Platform on the VPS
 
-- Status: Accepted 2026-11-29. Owner took the recommendations; decision 3 changed to atomic releases on the owner's question (see below).
+- Status: Accepted 2026-11-29. Owner took the recommendations; decision 3 changed to atomic releases on the owner's question (see below). Amended the same day: GRIV hosting is not renewed and DNS is on Cloudflare (ADR-0020).
 - Date: 2026-11-29
 - Decision: [ADR-0020](decisions/0020-platform-on-vps.md)
-- Replaces the cPanel target in [`runbooks/deployment.md`](runbooks/deployment.md); the static sites keep their cPanel deploys.
+- Replaces the cPanel target in [`runbooks/deployment.md`](runbooks/deployment.md).
 
-> The platform goes live on its own VPS at `https://platform.prasetyawebworks.web.id`. The webworks and Satamu sites stay on cPanel; Hermes stays on the owner's Mac. Secrets (Duitku keys, database password, `APP_KEY`, the admin password) are typed by the owner on the server or generated there, and never pass through chat or this repository.
+> The platform goes live on its own VPS at `https://platform.prasetyawebworks.web.id`. Hermes stays on the owner's Mac. The webworks and Satamu sites need a new host, because the GRIV hosting is suspended (decision 4). Secrets (Duitku keys, database password, `APP_KEY`, the admin password) are typed by the owner on the server or generated there, and never pass through chat or this repository.
 
 ## The server
 
@@ -44,8 +44,8 @@ On the Mac, `~/.ssh/config` should pin the key (`IdentitiesOnly yes`). The serve
    - bound to `127.0.0.1` only, with `performance_schema` off and `innodb_buffer_pool_size` 256 MB for 2 GB RAM;
    - one database `prasetya_platform` and one user with rights on it only. The password is generated on the server into the app's `.env`.
 3. **Users and folders**:
-   - `deploy` user, without sudo, which owns `/var/www/platform` (`releases/`, `shared/.env`, `shared/storage/`, and the `current` symlink; group `www-data`). Its only sudo right is reloading `php8.4-fpm`, through a narrow sudoers rule. Its `authorized_keys` holds one CI key, restricted to that user.
-   - `storage/` and `bootstrap/cache/` are writable by PHP-FPM through the group.
+   - `deploy` user, without sudo, which owns `/var/www/platform` (`releases/`, `shared/.env`, `shared/storage/`, and the `current` symlink). PHP-FPM, the worker, and the scheduler run as `deploy` too, so there are no group permissions to keep right. Its only sudo right is reloading `php8.4-fpm` (`deploy/vps/sudoers/platform-deploy`). Its `authorized_keys` holds one CI key.
+   - Nginx (`www-data`) only reads `public/` and talks to PHP-FPM over a socket it owns.
 4. **PHP-FPM pool `platform`**:
    - runs as `deploy`, `pm = ondemand`, `max_children` 6;
    - `memory_limit` 256 MB, `upload_max_filesize`/`post_max_size` 10 MB (post images are up to 8 MB).
@@ -54,8 +54,8 @@ On the Mac, `~/.ssh/config` should pin the key (`IdentitiesOnly yes`). The serve
    - denies dotfiles, `composer.*`, and `vendor/`;
    - `client_max_body_size 10m`, gzip, HTTP→HTTPS.
 6. **TLS** with Let's Encrypt (`certbot --nginx`) once DNS points at the VPS. The renewal timer is checked with a dry run.
-7. **Queue worker**: the systemd unit `platform-queue.service` (`queue:work --queue=content-ai,default --max-time=3600`, restart always, as `deploy`). The **scheduler** is cron `* * * * * php artisan schedule:run` as `deploy`.
-8. **Backups**: a nightly `mysqldump --single-transaction`, gzipped to `/var/backups/platform`, keeping 7 locally, **plus an off-server copy** (decision 2). A restore is rehearsed once before go-live.
+7. **Queue worker**: the systemd unit `platform-queue.service` (`queue:work --queue=content-ai --tries=1 --max-time=3600`, as the AI runbook asks; restart always, as `deploy`). The **scheduler** is `/etc/cron.d/platform`, `schedule:run` every minute as `deploy`.
+8. **Backups**: `deploy/vps/bin/platform-backup`, nightly from the same cron file: `mysqldump --single-transaction` and the Content Studio images to `/var/backups/platform`, keeping 7 locally, **plus an off-server copy** with `rclone copy` once `/etc/platform-backup.env` names a remote (decision 2). A restore is rehearsed once before go-live.
 
 ### In this repository (one PR)
 
@@ -66,12 +66,12 @@ On the Mac, `~/.ssh/config` should pin the key (`IdentitiesOnly yes`). The serve
   - the pinned host key becomes the VPS key;
   - the cPanel-only `.htaccess` and `.user.ini` handling goes;
   - maintenance mode goes too: it becomes the atomic release flow from decision 3, with `php artisan queue:restart` after the switch;
-  - the new secret is `VPS_DEPLOY_SSH_KEY`.
+  - the new secret is `VPS_DEPLOY_SSH_KEY`, and the job runs only while the repository variable `VPS_DEPLOY` is `on`, so `main` stays green until the server is ready.
 - **Runbooks**: `deployment.md` is rewritten for the VPS (first setup, production `.env`, cron, worker, TLS, backup and restore, rollback); `content-studio-hermes.md` gains the production route (flag per session); `content-studio-ai.md` notes that the worker now exists.
 
 ### By the owner
 
-1. **DNS** in GRIV cPanel → Zone Editor: an **A** record `platform.prasetyawebworks.web.id` → `43.157.251.197`, TTL 300. Nothing else changes, so the static sites stay on cPanel.
+1. **DNS** (done 2026-11-29): the zone is on Cloudflare, with `platform` → `43.157.251.197` as **DNS only**, and the IDwebhost nameservers changed to `aspen.ns.cloudflare.com` and `rohin.ns.cloudflare.com`. The root and `www` records still point at GRIV until decision 4 is made.
 2. **Secrets, typed on the server** in the app's `.env` over SSH: `DUITKU_MERCHANT_CODE` and `DUITKU_API_KEY` (sandbox first), and any value the checklist marks *owner*.
 3. **First admin**: run `php artisan platform:create-admin <username> "<name>"` over SSH after the first deploy. Choose the password there.
 4. **SumoPod support**: is Tailscale allowed for private admin access (no exit node, no subnet router)?
@@ -92,14 +92,17 @@ The CI deploy key is generated during setup. Its public half goes to the server,
    - **Rollback** points `current` back at the previous release (seconds).
    - **Rule:** a symlink rollback does not undo migrations, so every migration must stay compatible with the previous release (expand first, contract in a later release). The runbook states this; the migrations so far already follow it.
    - A failed deploy never touches `current`, so the live release keeps serving.
-4. **When the static sites move.** *Recommended:* not now. They are fine on cPanel, and moving them changes DNS for the public sites.
+4. **Where the static sites go.** The GRIV hosting was suspended on 2026-11-29, so `prasetyawebworks.web.id` already shows a suspension page. Options:
+   - **Cloudflare Pages** (*recommended*): free, the DNS is already there, and it keeps the public sites off the payment host. Their CI deploys change from rsync to `wrangler pages deploy`.
+   - The VPS: one more Nginx vhost each. It works, but it ties the public sites to the payment host's uptime and load.
+   `preview.prasetyawebworks.web.id` (WordPress Multisite) is a separate question: it needs PHP and MySQL, so Pages cannot host it.
 
 ## Sequence of work
 
 1. Owner answers the decisions; ADR-0020 → Accepted.
 2. PR: `deploy/vps/`, `trustProxies`, the CI deploy job, and runbooks (nothing deploys until the secret exists).
-3. Server: packages → MySQL → users and folders → PHP-FPM → Nginx (HTTP only) → owner adds the DNS record → TLS → worker, cron, and backups.
-4. Owner fills `.env` on the server; set the secret; first deploy from CI; owner creates the admin.
+3. Server: packages → MySQL → users and folders → PHP-FPM → Nginx → TLS (once the nameservers are active) → worker, cron, and backups.
+4. Owner fills `shared/.env` on the server; set the secret and `VPS_DEPLOY=on`; first deploy from CI; owner creates the admin.
 5. Verify (below) in **sandbox**, including a restore rehearsal.
 6. Webworks and Satamu builds get `PUBLIC_PLATFORM_API_URL=https://platform.prasetyawebworks.web.id` (their deploy workflows) once sandbox passes, following the Satamu activation steps in the runbook.
 7. Switch Duitku to production after one real low-value payment.

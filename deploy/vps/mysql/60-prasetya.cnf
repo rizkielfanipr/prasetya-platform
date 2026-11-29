@@ -1,0 +1,7 @@
+# /etc/mysql/mysql.conf.d/60-prasetya.cnf (ADR-0020). Sized for 2 GB RAM shared with PHP-FPM and the queue worker.
+[mysqld]
+bind-address = 127.0.0.1
+mysqlx = OFF
+performance_schema = OFF
+innodb_buffer_pool_size = 256M
+max_connections = 40

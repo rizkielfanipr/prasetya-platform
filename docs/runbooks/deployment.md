@@ -1,14 +1,34 @@
 # Deployment
 
-Status: Draft. These steps have not yet been executed on the target cPanel host, so check PHP version, cron, and SSH availability there first. Deploys run from CI; see **Continuous deployment**.
+Status: Draft for the VPS ([ADR-0020](../decisions/0020-platform-on-vps.md), plan in [`../vps-deployment-plan.md`](../vps-deployment-plan.md)). The server files live in `deploy/vps/`; this runbook says where each one goes. Deploys run from CI; see **Continuous deployment**.
 
-## Requirements
+## The server
 
-PHP 8.4.1 or newer (the locked Symfony 8 packages require it) with `pdo_mysql`, `mbstring`, `openssl`, `bcmath`, `intl`; MySQL 8; HTTPS; document root pointing at `public/`. Build assets on CI or locally if the host has no Node.
+SumoPod VPS `43.157.251.197`, Ubuntu 24.04. Admin login `ubuntu` with the key `~/.ssh/prasetya_vps` only; CI logs in as `deploy`. The app is native: Nginx, PHP 8.4-FPM (`ppa:ondrej/php`), MySQL 8 on `127.0.0.1`, certbot. No Composer or Node on the server: CI builds `vendor/` and `public/build`.
+
+```text
+/var/www/platform/
+  releases/<UTC timestamp>-<short sha>/   one folder per deploy, the newest five kept
+  shared/.env                             the server's secrets, chmod 600, owned by deploy
+  shared/storage/                         logs, sessions, cache, Content Studio images
+  current -> releases/…                   what Nginx, the worker, and cron use
+```
+
+| File in `deploy/vps/` | Installed as |
+|---|---|
+| `nginx/platform.conf` | `/etc/nginx/sites-available/platform`, linked from `sites-enabled/` |
+| `php/platform.conf` | `/etc/php/8.4/fpm/pool.d/platform.conf` (remove the stock `www.conf`) |
+| `mysql/60-prasetya.cnf` | `/etc/mysql/mysql.conf.d/60-prasetya.cnf` |
+| `systemd/platform-queue.service` | `/etc/systemd/system/platform-queue.service` |
+| `cron/platform` | `/etc/cron.d/platform` (scheduler and nightly backup) |
+| `sudoers/platform-deploy` | `/etc/sudoers.d/platform-deploy`, mode 440, checked with `visudo -cf` |
+| `bin/platform-backup` | `/usr/local/sbin/platform-backup`, mode 755 |
+
+Change a file in the repository first, then copy it to the server and reload the service (`nginx -t && systemctl reload nginx`, `systemctl reload php8.4-fpm`, `systemctl restart platform-queue`).
 
 ## Continuous deployment
 
-`.github/workflows/ci.yml` has two jobs. `quality` runs every gate. `deploy` runs only on `main` (push or **Run workflow**), only after `quality` passes, and follows the prasetya-webworks and satamu-invitation pattern: `rsync` over SSH to `prasetya@server.griv.co.id`, with the host key pinned in the workflow.
+`.github/workflows/ci.yml` has two jobs. `quality` runs every gate. `deploy` runs only on `main` (push or **Run workflow**), only after `quality` passes, and only while the repository variable `VPS_DEPLOY` is `on`.
 
 ### GitHub settings
 
@@ -16,76 +36,86 @@ Repo → **Settings → Secrets and variables → Actions**.
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `SSH_PRIVATE_KEY` | The same deploy key as prasetya-webworks and satamu-invitation |
+| Secret | `VPS_DEPLOY_SSH_KEY` | Private half of the CI key whose public half is in `/home/deploy/.ssh/authorized_keys` |
+| Variable | `VPS_DEPLOY` | `on` once the first-time setup is done; anything else skips the job |
 
-The release folder (`DEPLOY_PATH`, `public_html/platform.prasetyawebworks.web.id`) and the server's PHP CLI (`SERVER_PHP`, `/opt/cpanel/ea-php84/root/usr/bin/php`) are set in the `deploy` job of `ci.yml`. Change them there when the PHP version in MultiPHP Manager changes.
+The host key is pinned in the workflow (`SHA256:aSNVMPmEQzjYpISPr2iAyZ+0EFKOOt5cRdgBP5rq8d4`). If the server is rebuilt, update it there.
 
 ### What a deploy does
 
 1. Builds `vendor/` (`composer install --no-dev`) and `public/build` (Vite) on GitHub.
-2. Preflight over SSH: stops before copying anything if `.env` is missing, PHP is older than 8.4.1, or a required extension is missing.
-3. `php artisan down --retry=30` (skipped on the first deploy). Duitku callbacks in this window get 503 and are retried by Duitku.
-4. `rsync --delete` of the release. Never touched on the server: `.env`, `storage/`, `bootstrap/cache/`, and cPanel's `public/.user.ini`, `public/php.ini`, `public/.well-known/`. `public/.htaccess` is copied only when it does not exist yet, because cPanel may add its PHP handler there.
-5. `migrate --force`, the `ApplicationSeeder`, `PackageSeeder` (names and prices; availability is never changed), and `ContentBrandSeeder` (the approved Content Studio brands), `optimize`, `up`.
+2. Over SSH: stops before copying anything if `shared/.env` is missing, PHP is older than 8.4.1, or a required extension is missing. Then it creates `releases/<new>/` as a hard-linked copy of the live release.
+3. `rsync --delete` into the new folder only, so only changed files travel. rsync replaces a changed file with a new one, so the live release is never modified.
+4. In the new folder: links `.env` and `storage` to `shared/`, `migrate --force`, the `ApplicationSeeder`, `PackageSeeder` (names and prices; availability is never changed), and `ContentBrandSeeder`, then `optimize`.
+5. Switches `current` to the new folder in one rename, reloads PHP-FPM (drops the old release from opcache), runs `queue:restart` (systemd starts the worker again inside the new release), and deletes all but the newest five releases.
 6. `/.env`, `/composer.json`, and `/vendor/autoload.php` must not answer 200, and `GET /api/v1/health` must answer 200.
 
-The root `.htaccess` sends every request into `public/` and denies dotfiles, as a safety net if the document root is ever the project folder instead of `public/`.
+A failure before step 5 leaves `current` untouched, so the live release keeps serving: fix the cause and run the workflow again. The half-built folder is removed by a later deploy's cleanup.
 
-If a step after maintenance mode fails, the site **stays in maintenance mode** so a half-migrated release never serves traffic. Fix the cause and run the workflow again, or check the release by hand and run `php artisan up`.
+**Migrations run while the previous release still serves, and a rollback does not undo them.** Every migration must work with both the previous and the new code: add a column or table first, start using it in that release, and remove the old one only in a later release.
 
-### First-time server setup
+### Rollback
 
-Once, before the first deploy:
-
-1. cPanel → **MySQL Databases**: create the database and a user with all privileges on it.
-2. cPanel → **MultiPHP Manager**: PHP 8.4 for `platform.prasetyawebworks.web.id`, with the extensions under Requirements. Over SSH, check `php -v`; if it differs, find the right binary (`ls /opt/cpanel/ea-php8*/root/usr/bin/php`, use ea-php84 or newer) and set `SERVER_PHP` in `ci.yml`.
-3. Document root: `/home/prasetya/public_html/platform.prasetyawebworks.web.id/public`.
-4. Create `~/public_html/platform.prasetyawebworks.web.id/.env` with the values under **Production environment**, the database credentials, and an `APP_KEY` made locally with `php artisan key:generate --show`. Keep it `chmod 600`.
-5. Run the workflow (**Actions → CI → Run workflow**, or push to `main`).
-6. After the first successful deploy, over SSH in the release folder: `php artisan platform:create-admin <username> "<name>"` (the username cannot be changed later), then add the cron entry below.
-7. Verify as under **Verify**, including that `https://platform.prasetyawebworks.web.id/.env` answers 404 or 403.
-
-## First deploy by hand
-
-Only if CI cannot be used.
+On the server as `deploy`, point `current` at the previous release:
 
 ```sh
-composer install --no-dev --optimize-autoloader
-npm ci --ignore-scripts && npm run build   # or upload public/build
-cp .env.example .env                       # then edit, see below
-php artisan key:generate
-php artisan migrate --force
-php artisan db:seed --force                # applications, packages, first admin
-php artisan config:cache && php artisan route:cache && php artisan view:cache
+cd /var/www/platform
+ls -1d releases/*/ | sort -r | head -3       # newest first; the first one is live
+ln -sfn releases/<previous> current.next && mv -T current.next current
+sudo systemctl reload php8.4-fpm && php8.4 current/artisan queue:restart
 ```
 
+The next push to `main` deploys again. Re-running an older CI run also works, but it builds again. Do not run `migrate:rollback` on production without a fresh backup: it can destroy payment evidence. Prefer a forward fix.
+
+## First-time server setup
+
+Once, as `ubuntu` with `sudo`. Each step is confirmed with the owner first.
+
+1. **Packages:** `nginx`, `mysql-server`, `certbot`, `python3-certbot-nginx`, `rclone`, and from `ppa:ondrej/php`: `php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml php8.4-bcmath php8.4-intl php8.4-curl php8.4-zip php8.4-gd`.
+2. **MySQL:** install `60-prasetya.cnf` and restart. Create the database `prasetya_platform` (`utf8mb4`) and a user `platform@localhost` with all privileges on it only. Generate its password on the server (`openssl rand -base64 30`) and put it straight into `shared/.env`.
+3. **User and folders:** `adduser --disabled-password deploy`; `/var/www/platform/{releases,shared/storage}` owned by `deploy`; `shared/.env` mode 600. Put the CI public key in `/home/deploy/.ssh/authorized_keys` and add `deploy` to `AllowUsers` in `/etc/ssh/sshd_config.d/00-prasetya-hardening.conf`. Install the sudoers file.
+4. **PHP-FPM:** install the pool, remove `www.conf`, `systemctl reload php8.4-fpm`.
+5. **TLS:** once `dig +short platform.prasetyawebworks.web.id` answers `43.157.251.197`: `certbot certonly --nginx -d platform.prasetyawebworks.web.id` while the stock default site is still on. Check renewal with `certbot renew --dry-run`.
+6. **Nginx:** install the vhost, remove `sites-enabled/default`, `nginx -t && systemctl reload nginx`.
+7. **`shared/.env`:** the values under **Production environment**. The owner types the Duitku keys. `APP_KEY` is generated on the server: `php8.4 -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'`.
+8. **CI:** create a key pair for CI (`ssh-keygen -t ed25519 -N '' -f deploy_ci`), set the private half with `gh secret set VPS_DEPLOY_SSH_KEY < deploy_ci` without printing it, delete the local copy, then `gh variable set VPS_DEPLOY --body on` and run the workflow.
+9. **After the first deploy:** install the worker unit (`systemctl enable --now platform-queue`), the cron file, and the backup script. As `deploy` in `current/`: `php8.4 artisan platform:create-admin <username> "<name>"` (the owner chooses the password; the username cannot be changed later).
+10. Verify as in the plan's **Verify** list, including a restore rehearsal.
+
 ## Production environment
+
+`/var/www/platform/shared/.env`:
 
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
+APP_KEY=...                                # generated on the server
 APP_URL=https://platform.prasetyawebworks.web.id
+LOG_LEVEL=info
+DB_DATABASE=prasetya_platform
+DB_USERNAME=platform
+DB_PASSWORD=...                            # generated on the server
 SESSION_SECURE_COOKIE=true
+QUEUE_CONNECTION=database
+DB_QUEUE_RETRY_AFTER=180                   # above the AI job's timeout (2 × 60 s + 30 s)
 PAYMENT_GATEWAY=duitku
-DUITKU_ENVIRONMENT=production
+DUITKU_ENVIRONMENT=sandbox                 # production only after the sandbox checks pass
 DUITKU_MERCHANT_CODE=...
 DUITKU_API_KEY=...
 CORS_ALLOWED_ORIGINS=https://prasetyawebworks.web.id,https://satamu.prasetyawebworks.web.id
-ADMIN_USERNAME=...
-ADMIN_PASSWORD=...                         # remove after first seed
+CONTENT_TEXT_PROVIDER=none                 # until the AI runbook's steps are done
+CONTENT_HERMES_ENABLED=false               # on only for a Hermes session (content-studio-hermes.md)
 ```
 
-Change `trustProxies(at: '*')` in `bootstrap/app.php` to the real proxy addresses before going live, or remove it if there is none.
+No proxy sits in front of Nginx, so Laravel trusts no forwarded headers (`bootstrap/app.php`). If one is ever added (for example Cloudflare's proxy on `platform`), trust only its addresses: that needs a decision first, because Duitku callbacks are checked by source IP.
 
 The demo seeder refuses to run here. Satamu packages are created inactive and re-seeding never changes availability; activate them only with `php artisan platform:package-activate <code> --reason=...` after the prices are approved.
 
-## Cron
+## Scheduler and worker
 
-```cron
-* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
-```
+`/etc/cron.d/platform` runs `schedule:run` every minute as `deploy`: `platform:expire-stale` every five minutes and `platform:prune-idempotency` daily. Password reset mail is sent inline and webhook processing is synchronous.
 
-Schedules `platform:expire-stale` every five minutes and `platform:prune-idempotency` daily. No queue worker is needed in this release: password reset mail is sent inline, and webhook processing is synchronous.
+`platform-queue.service` works the `content-ai` queue only (AI copy drafts). Check it with `systemctl status platform-queue` and `journalctl -u platform-queue`; failed jobs are in `php8.4 artisan queue:failed`.
 
 ## Duitku
 
@@ -136,21 +166,9 @@ curl -s https://platform.prasetyawebworks.web.id/api/v1/health
 
 Then sign in, and on Pengaturan confirm the gateway shows credentials installed and the environment is right. Do not run a real transaction without an explicit decision by the owner: see M12.
 
-## Update and rollback
-
-```sh
-php artisan down
-# deploy code and built assets
-php artisan migrate --force
-php artisan config:cache && php artisan route:cache && php artisan view:cache
-php artisan up
-```
-
-With CI, roll back by opening the last good run in **Actions** and choosing **Re-run all jobs**: it deploys that run's commit. Migrations are not reversed by this. Otherwise roll back by redeploying the previous release. Do not run `migrate:rollback` on production without a fresh backup: it can destroy payment evidence. Prefer a forward fix.
-
 ## Back-office accounts
 
-Users sign in with a username ([ADR-0009](../decisions/0009-single-access-users-username-login.md)), and any signed-in user manages the others in **Pengguna**. The command line is for the first account and for recovery when nobody can sign in. On the server, in the release folder (`$PHP` is `/opt/cpanel/ea-php84/root/usr/bin/php`):
+Users sign in with a username ([ADR-0009](../decisions/0009-single-access-users-username-login.md)), and any signed-in user manages the others in **Pengguna**. The command line is for the first account and for recovery when nobody can sign in. On the server as `deploy`, in `/var/www/platform/current` (`$PHP` is `/usr/bin/php8.4`):
 
 ```sh
 $PHP artisan platform:list-users                       # username, name, status, last sign-in
@@ -162,13 +180,17 @@ The release that introduced usernames derived them from the old email addresses 
 
 ## Backup and restore
 
+`/usr/local/sbin/platform-backup` runs nightly at 02:30 as root: a `mysqldump --single-transaction` and a tarball of `storage/app/private/content-assets/` into `/var/backups/platform` (mode 700), keeping the newest 7 of each. Content Studio images are files, not rows, so they are backed up with the database. Never serve that folder publicly.
+
+**Off-server copy:** create an rclone remote for root (`rclone config`) with a key that can write but not delete, then put `OFFSITE_REMOTE=<remote>:<bucket>` in `/etc/platform-backup.env` (mode 600). The script only ever runs `rclone copy`, never `sync`. Until then the backups exist only on the VPS.
+
+Restore into a scratch database:
+
 ```sh
-mysqldump --single-transaction --routines prasetya_platform | gzip > backup-$(date +%F).sql.gz
-gunzip -c backup-YYYY-MM-DD.sql.gz | mysql prasetya_platform_restore_test
+sudo mysql -e 'CREATE DATABASE prasetya_platform_restore_test'
+gunzip -c /var/backups/platform/db-<stamp>.sql.gz | sudo mysql prasetya_platform_restore_test
 ```
 
-Content Studio images are files, not rows: back up `storage/app/private/content-assets/` with the database (`tar czf content-assets-$(date +%F).tgz -C storage/app/private content-assets`). Files are named by checksum and never change, so an incremental copy is enough. Never serve that folder publicly.
-
-Daily, kept off the server. **Restoration has not been proven yet.** M11 requires a restore into a scratch database, followed by checking counts of `payments`, `webhook_events`, and `audit_logs` and opening one transaction.
+**Restoration has not been proven yet.** M11 requires a restore into a scratch database, followed by checking counts of `payments`, `webhook_events`, and `audit_logs` and opening one transaction. Drop the scratch database afterwards.
 
 After restoring production, payments confirmed since the backup are missing. Use Duitku's report and manual callback resend to replay them: duplicates are safe.

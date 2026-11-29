@@ -1,0 +1,3 @@
+# /etc/sudoers.d/platform-deploy (ADR-0020). Mode 440; check with `visudo -cf` before installing.
+# The CI deploy user may only reload PHP-FPM, to drop the old release from opcache after the switch.
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.4-fpm

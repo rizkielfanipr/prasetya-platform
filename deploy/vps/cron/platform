@@ -1,0 +1,9 @@
+# /etc/cron.d/platform (ADR-0020). Mode 644, owned by root.
+SHELL=/bin/sh
+PATH=/usr/bin:/bin
+
+# Laravel scheduler: platform:expire-stale every five minutes, platform:prune-idempotency daily.
+* * * * * deploy cd /var/www/platform/current && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
+
+# Nightly database and content-asset backup (deploy/vps/bin/platform-backup).
+30 2 * * * root /usr/local/sbin/platform-backup

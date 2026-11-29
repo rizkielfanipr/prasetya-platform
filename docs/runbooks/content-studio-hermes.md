@@ -11,7 +11,7 @@ Content Studio works without any AI service. This runbook holds the steps to run
 
 - Nothing is installed (Docker Desktop, Hermes, global tools), no provider key is created, and no server is changed without the owner's explicit approval.
 - **Local (macOS):** Docker Desktop as the engine, operated with the Docker CLI and Compose. Data lives in a volume or a directory outside the repository (for example `~/.hermes`). Setup is interactive: no key in a command line, `compose.yaml`, or this repository. Start without a permanent schedule and without risky tools. Development keys and dummy data only.
-- **Staging and production:** Docker Engine, CLI, and Compose plugin on a host that is not the cPanel server (which has no Docker). The host is an open decision.
+- **Staging and production:** Hermes stays on the owner's Mac; it never runs on the platform VPS ([ADR-0020](../decisions/0020-platform-on-vps.md)). If it moves, it is to its own host with Docker Engine, CLI, and Compose plugin.
   - A pinned, tested image version or digest; never a floating `latest`.
   - Only Hermes' data volume is mounted: never Laravel's source, `.env`, logs, backups, SSH keys, or the Docker socket.
   - Non-root, `no-new-privileges`, resource limits, restart policy, health check, and log rotation.
@@ -132,6 +132,14 @@ Any one of these stops Hermes, and Content Studio keeps working by hand:
 - `CONTENT_HERMES_ENABLED=false`.
 
 Keep the `prasetya-hermes_hermes-data` volume until it has been reviewed. Remove everything with `docker compose -f deploy/hermes/compose.yaml down -v` (this deletes the volume), `rm -r ~/.hermes-secrets`, and the old `~/.hermes` folder from the first attempt, which still holds the model and Tavily keys.
+
+## Production route (ADR-0020)
+
+Until a private route exists (Tailscale, if SumoPod confirms it is allowed, otherwise Cloudflare Access), production keeps `CONTENT_HERMES_ENABLED=false`, so every `/api/internal/*` route answers 404. For a session:
+
+1. On the VPS as `deploy`: set `CONTENT_HERMES_ENABLED=true` in `/var/www/platform/shared/.env`, then `php8.4 current/artisan config:cache`.
+2. On the Mac: in Hermes' `config.yaml`, point `CONTENT_STUDIO_URL` at `https://platform.prasetyawebworks.web.id`, use a token issued **on production** (`hermes:token`), and allow that host in `deploy/hermes/egress/allowlist.txt`.
+3. When the session ends (`/exit`): set the flag back to `false` and run `config:cache` again.
 
 ## To be written in phase 5
 
