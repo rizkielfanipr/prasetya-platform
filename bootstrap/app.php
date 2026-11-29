@@ -37,7 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
         $middleware->encryptCookies();
-        $middleware->trustProxies(at: '*');
+        // No proxies are trusted: Nginx talks to PHP-FPM directly (ADR-0020), and Duitku callbacks are checked by source IP.
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReport([ApiException::class]);
