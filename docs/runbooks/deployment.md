@@ -23,6 +23,8 @@ SumoPod VPS `43.157.251.197`, Ubuntu 24.04. Admin login `ubuntu` with the key `~
 | `cron/platform` | `/etc/cron.d/platform` (scheduler and nightly backup) |
 | `sudoers/platform-deploy` | `/etc/sudoers.d/platform-deploy`, mode 440, checked with `visudo -cf` |
 | `bin/platform-backup` | `/usr/local/sbin/platform-backup`, mode 755 |
+| `nginx/sites.conf` | `/etc/nginx/sites-available/sites`, linked from `sites-enabled/` (static sites) |
+| `nginx/static-site.conf` | `/etc/nginx/snippets/static-site.conf` |
 
 Change a file in the repository first, then copy it to the server and reload the service (`nginx -t && systemctl reload nginx`, `systemctl reload php8.4-fpm`, `systemctl restart platform-queue`).
 
@@ -81,6 +83,12 @@ Once, as `ubuntu` with `sudo`. Each step is confirmed with the owner first.
 8. **CI:** create a key pair for CI (`ssh-keygen -t ed25519 -N '' -f deploy_ci`), set the private half with `gh secret set VPS_DEPLOY_SSH_KEY < deploy_ci` without printing it, delete the local copy, then `gh variable set VPS_DEPLOY --body on` and run the workflow.
 9. **After the first deploy:** install the worker unit (`systemctl enable --now platform-queue`), the cron file, and the backup script. As `deploy` in `current/`: `php8.4 artisan platform:create-admin <username> "<name>"` (the owner chooses the password; the username cannot be changed later).
 10. Verify as in the plan's **Verify** list, including a restore rehearsal.
+
+## Static sites
+
+prasetya-webworks (`prasetyawebworks.web.id`, `www` redirects to it) and satamu-invitation (`satamu.prasetyawebworks.web.id`) are static Astro builds in `/var/www/sites/webworks` and `/var/www/sites/satamu`, owned by the `sites` user. Their own repositories deploy them (`VPS_SITES_SSH_KEY`, see each repository's `docs/deployment.md`).
+
+Each key in `/home/sites/.ssh/authorized_keys` starts with `command="/usr/bin/rrsync -wo /var/www/sites/<site>",restrict`: it can only write into that folder, cannot read it back, and cannot run a command. Keep that prefix when replacing a key. Certificates: `certbot certonly --nginx --cert-name prasetyawebworks.web.id -d prasetyawebworks.web.id -d www.prasetyawebworks.web.id` and `certbot certonly --nginx -d satamu.prasetyawebworks.web.id`, renewed by the same timer.
 
 ## Production environment
 

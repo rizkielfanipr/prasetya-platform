@@ -5,7 +5,7 @@
 - Decision: [ADR-0020](decisions/0020-platform-on-vps.md)
 - Replaces the cPanel target in [`runbooks/deployment.md`](runbooks/deployment.md).
 
-> The platform goes live on its own VPS at `https://platform.prasetyawebworks.web.id`. Hermes stays on the owner's Mac. The webworks and Satamu sites need a new host, because the GRIV hosting is suspended (decision 4). Secrets (Duitku keys, database password, `APP_KEY`, the admin password) are typed by the owner on the server or generated there, and never pass through chat or this repository.
+> The platform goes live on its own VPS at `https://platform.prasetyawebworks.web.id`. Hermes stays on the owner's Mac. The webworks and Satamu sites are served from the same VPS as static files (decision 4). Secrets (Duitku keys, database password, `APP_KEY`, the admin password) are typed by the owner on the server or generated there, and never pass through chat or this repository.
 
 ## The server
 
@@ -71,7 +71,7 @@ On the Mac, `~/.ssh/config` should pin the key (`IdentitiesOnly yes`). The serve
 
 ### By the owner
 
-1. **DNS** (done 2026-11-29): the zone is on Cloudflare, with `platform` → `43.157.251.197` as **DNS only**, and the IDwebhost nameservers changed to `aspen.ns.cloudflare.com` and `rohin.ns.cloudflare.com`. The root and `www` records still point at GRIV until decision 4 is made.
+1. **DNS** (done 2026-11-29): the zone is on Cloudflare, with `platform` → `43.157.251.197` as **DNS only**, and the IDwebhost nameservers changed to `aspen.ns.cloudflare.com` and `rohin.ns.cloudflare.com`. `@`, `www`, and `satamu` point at the VPS too, DNS only (decision 4).
 2. **Secrets, typed on the server** in the app's `.env` over SSH: `DUITKU_MERCHANT_CODE` and `DUITKU_API_KEY` (sandbox first), and any value the checklist marks *owner*.
 3. **First admin**: run `php artisan platform:create-admin <username> "<name>"` over SSH after the first deploy. Choose the password there.
 4. **SumoPod support**: is Tailscale allowed for private admin access (no exit node, no subnet router)?
@@ -92,10 +92,7 @@ The CI deploy key is generated during setup. Its public half goes to the server,
    - **Rollback** points `current` back at the previous release (seconds).
    - **Rule:** a symlink rollback does not undo migrations, so every migration must stay compatible with the previous release (expand first, contract in a later release). The runbook states this; the migrations so far already follow it.
    - A failed deploy never touches `current`, so the live release keeps serving.
-4. **Where the static sites go.** The GRIV hosting was suspended on 2026-11-29, so `prasetyawebworks.web.id` already shows a suspension page. Options:
-   - **Cloudflare Pages** (*recommended*): free, the DNS is already there, and it keeps the public sites off the payment host. Their CI deploys change from rsync to `wrangler pages deploy`.
-   - The VPS: one more Nginx vhost each. It works, but it ties the public sites to the payment host's uptime and load.
-   `preview.prasetyawebworks.web.id` (WordPress Multisite) is a separate question: it needs PHP and MySQL, so Pages cannot host it.
+4. **Where the static sites go** (decided 2026-11-29: **the VPS**). The GRIV hosting was suspended, so `prasetyawebworks.web.id` showed a suspension page. The owner chose the VPS over Cloudflare Pages: same deploy pattern, back the same day. Each site is a folder under `/var/www/sites/`, written by the `sites` user through an rrsync-confined key per repository (`deploy/vps/nginx/sites.conf`, runbook **Static sites**). `preview.` (WordPress) stays offline for now.
 
 ## Sequence of work
 
