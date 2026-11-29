@@ -78,6 +78,7 @@ class AdapterTest(unittest.TestCase):
         sent = FakeLaravel.requests[0]
         self.assertEqual(sent["path"], "/api/internal/content/tools/get_content_rules")
         self.assertEqual(sent["headers"]["Authorization"], f"Bearer {TOKEN}")
+        self.assertEqual(sent["headers"]["User-Agent"], "content-studio-mcp/1.0.0")
         self.assertNotIn("Idempotency-Key", sent["headers"])
         self.assertEqual(sent["body"], {"brand_code": "WEBWORKS"})
         self.assertFalse(result["isError"])

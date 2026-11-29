@@ -155,7 +155,9 @@ def call_laravel(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     if access is None:
         return _result({"error": "Kredensial Cloudflare Access (CONTENT_STUDIO_ACCESS_FILE) tidak terbaca atau formatnya salah."}, True)
 
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Content-Type": "application/json", **access}
+    # Cloudflare answers Python's default "Python-urllib" agent with error 1010 (a banned browser signature).
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Content-Type": "application/json",
+               "User-Agent": f"{SERVER_INFO['name']}-mcp/{SERVER_INFO['version']}", **access}
     if idempotent:
         headers["Idempotency-Key"] = idempotency_key(tool, arguments)
     request = urllib.request.Request(f"{base}/api/internal/content/{path}", data=json.dumps(arguments).encode(), headers=headers, method="POST")
