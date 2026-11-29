@@ -25,6 +25,8 @@ SumoPod VPS `43.157.251.197`, Ubuntu 24.04. Admin login `ubuntu` with the key `~
 | `bin/platform-backup` | `/usr/local/sbin/platform-backup`, mode 755 |
 | `nginx/sites.conf` | `/etc/nginx/sites-available/sites`, linked from `sites-enabled/` (static sites) |
 | `nginx/static-site.conf` | `/etc/nginx/snippets/static-site.conf` |
+| `nginx/hermes-api.conf` | `/etc/nginx/sites-available/hermes-api`, linked from `sites-enabled/` (loopback listener for the Hermes tunnel, ADR-0021) |
+| `cloudflared/cloudflared-hermes.service` | `/etc/systemd/system/cloudflared-hermes.service`; its token in `/etc/cloudflared/hermes.env` (root, 600) |
 
 Change a file in the repository first, then copy it to the server and reload the service (`nginx -t && systemctl reload nginx`, `systemctl reload php8.4-fpm`, `systemctl restart platform-queue`).
 
@@ -112,7 +114,7 @@ DUITKU_MERCHANT_CODE=...
 DUITKU_API_KEY=...
 CORS_ALLOWED_ORIGINS=https://prasetyawebworks.web.id,https://satamu.prasetyawebworks.web.id
 CONTENT_TEXT_PROVIDER=none                 # until the AI runbook's steps are done
-CONTENT_HERMES_ENABLED=false               # on only for a Hermes session (content-studio-hermes.md)
+CONTENT_HERMES_ENABLED=true                # the route is private (ADR-0021 §4); false is the kill switch
 ```
 
 No proxy sits in front of Nginx, so Laravel trusts no forwarded headers (`bootstrap/app.php`). If one is ever added (for example Cloudflare's proxy on `platform`), trust only its addresses: that needs a decision first, because Duitku callbacks are checked by source IP.

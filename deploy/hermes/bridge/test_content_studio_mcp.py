@@ -18,7 +18,7 @@ import content_studio_mcp as bridge  # noqa: E402
 TOKEN = "01JTESTTOKEN.secret-value-never-shown"
 LARAVEL_TOOLS = {
     "start_agent_run", "complete_agent_run", "get_brand_profile", "get_content_rules", "get_active_campaigns", "get_approved_product_facts",
-    "get_recent_content", "get_content_performance", "find_similar_topics", "get_weekly_planning_constraints", "get_item_draft",
+    "get_recent_content", "get_content_performance", "find_similar_topics", "get_weekly_planning_constraints", "get_item_draft", "get_hermes_activity",
     "submit_research", "submit_weekly_plan_draft", "submit_revision_draft",
 }
 
@@ -56,7 +56,7 @@ class AdapterTest(unittest.TestCase):
         FakeLaravel.requests = []
         FakeLaravel.reply = {"status": 200, "body": {"success": True, "data": {"ok": True}, "meta": {}}}
         os.environ.update({"CONTENT_STUDIO_URL": self.url, "CONTENT_STUDIO_TOKEN": TOKEN})
-        for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "CONTENT_STUDIO_ACCESS_FILE"):
             os.environ.pop(name, None)
 
     def call(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -78,6 +78,7 @@ class AdapterTest(unittest.TestCase):
         sent = FakeLaravel.requests[0]
         self.assertEqual(sent["path"], "/api/internal/content/tools/get_content_rules")
         self.assertEqual(sent["headers"]["Authorization"], f"Bearer {TOKEN}")
+        self.assertEqual(sent["headers"]["User-Agent"], "content-studio-mcp/1.0.0")
         self.assertNotIn("Idempotency-Key", sent["headers"])
         self.assertEqual(sent["body"], {"brand_code": "WEBWORKS"})
         self.assertFalse(result["isError"])
@@ -139,6 +140,38 @@ class AdapterTest(unittest.TestCase):
             self.assertNotIn("from-file-token", json.dumps(result))
         finally:
             os.environ.pop("CONTENT_STUDIO_TOKEN_FILE", None)
+            os.unlink(handle.name)
+
+    def test_sends_the_access_headers_only_when_configured_and_never_without_them(self) -> None:
+        import tempfile
+
+        self.call("get_brand_profile", {"brand_code": "WEBWORKS"})
+        self.assertNotIn("cf-access-client-id", {k.lower() for k in FakeLaravel.requests[-1]["headers"]})
+
+        with tempfile.NamedTemporaryFile("w", suffix=".access", delete=False) as handle:
+            handle.write("client-id.access\nclient-secret-value\n")
+        try:
+            os.environ["CONTENT_STUDIO_ACCESS_FILE"] = handle.name
+            self.call("get_hermes_activity", {"brand_code": "WEBWORKS", "hours": 24})
+            sent = FakeLaravel.requests[-1]
+            headers = {k.lower(): v for k, v in sent["headers"].items()}  # HTTP header names are case-insensitive
+            self.assertEqual(sent["path"], "/api/internal/content/tools/get_hermes_activity")
+            self.assertEqual(headers["cf-access-client-id"], "client-id.access")
+            self.assertEqual(headers["cf-access-client-secret"], "client-secret-value")
+
+            with open(handle.name, "w", encoding="utf-8") as broken:
+                broken.write("only-one-line\n")
+            before = len(FakeLaravel.requests)
+            result = self.call("get_brand_profile", {"brand_code": "WEBWORKS"})["result"]
+            self.assertTrue(result["isError"])
+            self.assertEqual(len(FakeLaravel.requests), before)
+            self.assertNotIn("only-one-line", json.dumps(result))
+
+            os.environ["CONTENT_STUDIO_ACCESS_FILE"] = handle.name + ".missing"
+            self.assertTrue(self.call("get_brand_profile", {"brand_code": "WEBWORKS"})["result"]["isError"])
+            self.assertEqual(len(FakeLaravel.requests), before)
+        finally:
+            os.environ.pop("CONTENT_STUDIO_ACCESS_FILE", None)
             os.unlink(handle.name)
 
     def test_reports_an_unreachable_server_as_a_tool_error(self) -> None:

@@ -12,6 +12,9 @@ Environment (from the `env` block of Hermes' config.yaml; stdio servers get a fi
   CONTENT_STUDIO_TOKEN_FILE  a file holding the token from `php artisan hermes:token` (a Compose secret,
                         /run/secrets/content_studio_token); preferred, so the token stays out of config.yaml
   CONTENT_STUDIO_TOKEN  the token itself, when no file is given; either way never logged or echoed
+  CONTENT_STUDIO_ACCESS_FILE  optional; a file with the Cloudflare Access service token for the private route (ADR-0021):
+                        line 1 the client id, line 2 the client secret. Set, it is required: a missing or malformed
+                        file stops the call instead of sending it without the headers.
   HTTP_PROXY/HTTPS_PROXY  the egress proxy, when Hermes runs behind one
 
 Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout. Diagnostics go to stderr only, without the token.
@@ -76,6 +79,8 @@ TOOLS: Dict[str, tuple] = {
                                         _schema({**_brand, **_run, "week_start": {"type": "string", "description": "A Monday, YYYY-MM-DD"}}, ["brand_code", "week_start"])),
     "get_item_draft": ("tools/get_item_draft", False, "One accepted Hermes item: active revision, revision_version, rule findings, and whether you may write.",
                        _schema({**_brand, **_run, "item_id": _string}, ["brand_code", "item_id"])),
+    "get_hermes_activity": ("tools/get_hermes_activity", False, "Facts for a report: proposals, entry decisions, and drafts you wrote in the last hours, with links.",
+                            _schema({**_brand, **_run, "hours": {"type": "integer", "minimum": 1, "maximum": 168}}, ["brand_code"])),
     "submit_research": ("tools/submit_research", True, "Store one research step: query, summary, and 1-10 sources you already read.",
                         _schema({**_brand, **_run, "query": {"type": "string", "maxLength": 300}, "summary": {"type": "string", "maxLength": 2000},
                                  "sources": {"type": "array", "minItems": 1, "maxItems": 10, "items": _schema(
@@ -121,6 +126,24 @@ def _token() -> str:
     return os.environ.get("CONTENT_STUDIO_TOKEN", "").strip()
 
 
+def _access_headers() -> Optional[Dict[str, str]]:
+    """Cloudflare Access service-token headers, {} when not configured, None when configured but unusable."""
+    path = os.environ.get("CONTENT_STUDIO_ACCESS_FILE", "")
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = [line.strip() for line in handle.read().splitlines() if line.strip()]
+    except OSError as error:
+        _log(f"access file unreadable: {type(error).__name__}")
+        return None
+    if len(lines) != 2:
+        _log("access file must hold two lines: client id, client secret")
+        return None
+
+    return {"CF-Access-Client-Id": lines[0], "CF-Access-Client-Secret": lines[1]}
+
+
 def call_laravel(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     path, idempotent, _, _ = TOOLS[tool]
     base = os.environ.get("CONTENT_STUDIO_URL", "").rstrip("/")
@@ -128,7 +151,13 @@ def call_laravel(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     if not base or not token:
         return _result({"error": "CONTENT_STUDIO_URL dan token Content Studio (CONTENT_STUDIO_TOKEN_FILE atau CONTENT_STUDIO_TOKEN) belum diisi."}, True)
 
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Content-Type": "application/json"}
+    access = _access_headers()
+    if access is None:
+        return _result({"error": "Kredensial Cloudflare Access (CONTENT_STUDIO_ACCESS_FILE) tidak terbaca atau formatnya salah."}, True)
+
+    # Cloudflare answers Python's default "Python-urllib" agent with error 1010 (a banned browser signature).
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Content-Type": "application/json",
+               "User-Agent": f"{SERVER_INFO['name']}-mcp/{SERVER_INFO['version']}", **access}
     if idempotent:
         headers["Idempotency-Key"] = idempotency_key(tool, arguments)
     request = urllib.request.Request(f"{base}/api/internal/content/{path}", data=json.dumps(arguments).encode(), headers=headers, method="POST")

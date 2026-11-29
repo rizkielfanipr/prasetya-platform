@@ -47,6 +47,7 @@ Route::middleware('throttle:hermes')->prefix('internal/content')->name('internal
             'find_similar_topics' => 'similarTopics',
             'get_weekly_planning_constraints' => 'weeklyPlanningConstraints',
             'get_item_draft' => 'itemDraft',
+            'get_hermes_activity' => 'hermesActivity',
         ] as $tool => $method) {
             Route::post("tools/{$tool}", [HermesToolController::class, $method])->name($tool);
         }
