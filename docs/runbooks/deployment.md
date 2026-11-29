@@ -190,7 +190,16 @@ The release that introduced usernames derived them from the old email addresses 
 
 `/usr/local/sbin/platform-backup` runs nightly at 02:30 as root: a `mysqldump --single-transaction` and a tarball of `storage/app/private/content-assets/` into `/var/backups/platform` (mode 700), keeping the newest 7 of each. Content Studio images are files, not rows, so they are backed up with the database. Never serve that folder publicly.
 
-**Off-server copy:** create an rclone remote for root (`rclone config`) with a key that can write but not delete, then put `OFFSITE_REMOTE=<remote>:<bucket>` in `/etc/platform-backup.env` (mode 600). The script only ever runs `rclone copy`, never `sync`. Until then the backups exist only on the VPS.
+**Off-server copy** (since 2026-11-29): Cloudflare R2 bucket `prasetya-platform-backups`, with `OFFSITE_REMOTE=r2:prasetya-platform-backups` in `/etc/platform-backup.env` (mode 600). The script only ever runs `rclone copy`, never `sync`.
+
+- **Bucket:**
+  - a bucket lock rule keeps every object for 30 days, so not even the server's key can delete or overwrite a backup in that time (a delete answers `ObjectLockedByBucketPolicy`);
+  - a lifecycle rule deletes objects after 90 days.
+- **Key:** an R2 *Object Read & Write* token for that bucket only, limited to the VPS address. R2 has no write-only permission, so the bucket lock is what protects old backups.
+- **rclone remote** (`/root/.config/rclone/rclone.conf`, mode 600, typed by the owner on the server):
+  - the remote is `[r2]`, with `type = s3`, `provider = Cloudflare`, `access_key_id`, `secret_access_key`, `endpoint = https://<account id>.r2.cloudflarestorage.com`, `acl = private`, `no_check_bucket = true`;
+  - it also needs `no_head = true`. Ubuntu's rclone 1.60 checks each upload with `HEAD ?versionId=`, which R2 answers with 501. The upload itself already carries `Content-MD5`, which R2 verifies.
+- **Rotate the key:** create a new token, rewrite the file the same way, run `platform-backup` once, then delete the old token.
 
 Restore into a scratch database:
 
@@ -199,6 +208,6 @@ sudo mysql -e 'CREATE DATABASE prasetya_platform_restore_test'
 gunzip -c /var/backups/platform/db-<stamp>.sql.gz | sudo mysql prasetya_platform_restore_test
 ```
 
-**Restoration has not been proven yet.** M11 requires a restore into a scratch database, followed by checking counts of `payments`, `webhook_events`, and `audit_logs` and opening one transaction. Drop the scratch database afterwards.
+**Restoration was proven on 2026-11-29**, from the local dump and again from the R2 copy (`rclone copy r2:prasetya-platform-backups/<file> /tmp/…`). Both restored 46 tables, including the sandbox payment, its webhook, and the audit rows. Repeat it after any schema-heavy release. Check the counts of `payments`, `webhook_events`, and `audit_logs`, open one transaction, and drop the scratch database afterwards.
 
 After restoring production, payments confirmed since the backup are missing. Use Duitku's report and manual callback resend to replay them: duplicates are safe.
