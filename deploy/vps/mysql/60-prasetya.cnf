@@ -5,3 +5,5 @@ mysqlx = OFF
 performance_schema = OFF
 innodb_buffer_pool_size = 256M
 max_connections = 40
+# The app works in UTC (config/app.php); the server clock is WIB for logs and cron, so MySQL must not inherit it.
+default-time-zone = '+00:00'
