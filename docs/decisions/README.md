@@ -70,3 +70,4 @@ How will the decision be verified in implementation and operation?
 | [0019](0019-hermes-internal-tool-api.md) | Hermes reaches Content Studio through an internal, least-privilege tool API | Accepted (phase 1) |
 | [0020](0020-platform-on-vps.md) | Prasetya Platform and the static sites run on a VPS; Hermes stays on the owner's Mac | Accepted |
 | [0021](0021-hermes-on-telegram.md) | Hermes answers the owner on Telegram, through a private, always-on route | Accepted |
+| [0022](0022-post-images-ai-background-brand-template.md) | Post images are an AI background inside a brand template, rendered on the server | Accepted |
