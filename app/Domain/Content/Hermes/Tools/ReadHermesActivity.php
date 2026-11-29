@@ -24,6 +24,15 @@ final readonly class ReadHermesActivity
 {
     public function __construct(private HermesDraftPolicy $policy, private ContentRuleValidator $rules) {}
 
+    /**
+     * Hermes calls in through the private route (hermes-api), so a link built from the request would point there.
+     * The owner opens links in the back office, so they always start from APP_URL.
+     */
+    private static function link(string $name, mixed $parameter): string
+    {
+        return rtrim((string) config('app.url'), '/').route($name, $parameter, false);
+    }
+
     /** @return array<string, mixed> */
     public function __invoke(ContentBrand $brand, int $hours): array
     {
@@ -37,7 +46,7 @@ final readonly class ReadHermesActivity
                 'status' => $plan->status,
                 'entries' => $plan->entries_count,
                 'submitted_at' => $plan->created_at->toIso8601ZuluString(),
-                'url' => route('content.proposals.show', $plan),
+                'url' => self::link('content.proposals.show', $plan),
             ])->values()->all();
 
         $decisions = ContentWeeklyPlanEntry::query()->with(['plan', 'item'])
@@ -51,7 +60,7 @@ final readonly class ReadHermesActivity
                 'decision' => $entry->decision,
                 'decided_at' => $entry->decided_at?->toIso8601ZuluString(),
                 'item_id' => $entry->item?->public_id,
-                'url' => $entry->item === null ? route('content.proposals.show', $entry->plan) : route('content.items.show', $entry->item),
+                'url' => $entry->item === null ? self::link('content.proposals.show', $entry->plan) : self::link('content.items.show', $entry->item),
             ])->values()->all();
 
         $drafts = ContentRevision::query()->with('item')
@@ -72,7 +81,7 @@ final readonly class ReadHermesActivity
                     'rule_errors' => $findings === null ? null : count(array_filter($findings, static fn (RuleFinding $f): bool => $f->severity === RuleSeverity::Error)),
                     'rule_warnings' => $findings === null ? null : count(array_filter($findings, static fn (RuleFinding $f): bool => $f->severity !== RuleSeverity::Error)),
                     'taken_over_by_person' => $this->policy->takenOver($item),
-                    'url' => route('content.items.show', $item),
+                    'url' => self::link('content.items.show', $item),
                 ];
             })->values()->all();
 
