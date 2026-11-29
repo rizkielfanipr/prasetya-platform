@@ -148,15 +148,18 @@ it('reports the proposal, the decision, and the draft as facts with links, for i
     $activity = fn (string $brand = 'WEBWORKS', int $hours = 24): TestResponse => test()->withToken(test()->hermes)
         ->postJson('/api/internal/content/tools/get_hermes_activity', ['brand_code' => $brand, 'hours' => $hours]);
 
-    $data = $activity()->assertOk()->json('data');
+    // Hermes arrives on the private host; its links must still open the back office.
+    config(['app.url' => 'https://platform.example.test']);
+    $data = test()->withToken(test()->hermes)->postJson('http://hermes-api.example.test/api/internal/content/tools/get_hermes_activity', ['brand_code' => 'WEBWORKS', 'hours' => 24])
+        ->assertOk()->json('data');
 
     expect($data['empty'])->toBeFalse()
         ->and($data['proposals'])->toHaveCount(1)
         ->and($data['proposals'][0])->toMatchArray(['entries' => 1, 'status' => 'REVIEWED'])
-        ->and($data['proposals'][0]['url'])->toContain('/content/proposals/')
+        ->and($data['proposals'][0]['url'])->toStartWith('https://platform.example.test/content/proposals/')
         ->and($data['decisions'])->toHaveCount(1)
         ->and($data['decisions'][0])->toMatchArray(['decision' => 'ACCEPTED', 'item_id' => $this->item->public_id, 'title' => 'Kenapa website lambat merugikan'])
-        ->and($data['decisions'][0]['url'])->toEndWith('/content/items/'.$this->item->public_id)
+        ->and($data['decisions'][0]['url'])->toBe('https://platform.example.test/content/items/'.$this->item->public_id)
         ->and($data['drafts'])->toHaveCount(1)
         ->and($data['drafts'][0])->toMatchArray(['item_id' => $this->item->public_id, 'revision' => 2, 'is_active_revision' => true, 'taken_over_by_person' => false, 'item_status' => 'DRAFT'])
         ->and($data['drafts'][0]['rule_errors'])->toBeInt()
