@@ -54,6 +54,18 @@ TOOLS: Dict[str, tuple] = {
         "Riwayat event POTENTIAL_BUY beserta status order paper-nya.",
         _schema({"days": {"type": "integer", "minimum": 1, "maximum": 365, "description": "Default 30."}}, []),
     ),
+    "plan_trade": (
+        "Kalkulator rencana risiko untuk entry pilihan owner (risk-plan-v1): stop, target, lot, modal, rugi maksimal, fee. "
+        "Tanpa entry memakai harga live Arjum. Ini kalkulator, bukan sinyal.",
+        _schema(
+            {
+                "symbol": {"type": "string", "description": "Kode saham 4 huruf, misalnya DEWA."},
+                "risk_idr": {"type": "number", "exclusiveMinimum": 0, "description": "Batas rugi per trade dalam rupiah, misalnya 500000."},
+                "entry": {"type": "number", "exclusiveMinimum": 0, "description": "Harga entry yang dipilih owner; kosong = harga live."},
+            },
+            ["symbol"],
+        ),
+    ),
     "get_paper_portfolio": (
         "Portofolio paper trading: posisi HOLD/EXIT, hasil dalam R dan rupiah, dan apakah ledger rekonsiliasi.",
         _schema({}, []),
@@ -81,6 +93,19 @@ def _request_path(tool: str, arguments: Dict[str, Any]) -> Optional[str]:
         return "/api/v1/signals/history?" + urllib.parse.urlencode({"days": days})
     if tool == "get_paper_portfolio":
         return "/api/v1/paper/portfolio"
+    if tool == "plan_trade":
+        symbol = str(arguments.get("symbol", "")).strip()
+        query = {}
+        for name in ("risk_idr", "entry"):
+            value = arguments.get(name)
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                return None
+            query[name] = value
+        if not SYMBOL.match(symbol):
+            return None
+        return f"/api/v1/stocks/{symbol.upper()}/plan" + ("?" + urllib.parse.urlencode(query) if query else "")
     return None
 
 
@@ -136,6 +161,14 @@ def trim(tool: str, payload: Dict[str, Any]) -> Dict[str, Any]:
             "new_events": [{"code": e.get("code"), "source_time": e.get("source_time"), "invalidation": e.get("invalidation"),
                             "delivery": (e.get("delivery") or {}).get("status")} for e in payload.get("alert_events") or []],
         }
+    if tool == "plan_trade":
+        price = payload.get("price") or {}
+        keep = ("code", "entry", "entry_source", "stop", "target", "atr14", "support20", "resistance20",
+                "risk_per_share", "reward_per_share", "risk_reward_after_fees", "risk_idr", "lots",
+                "capital_idr", "max_loss_idr", "notes", "notice", "levels_date")
+        return {**{k: payload.get(k) for k in keep},
+                "price": {k: price.get(k) for k in ("last_price", "source_date", "data_time", "market_state", "quote_age_ms")}
+                if price else None}
     return payload
 
 

@@ -16,9 +16,9 @@ The invest strategies are in shadow mode. Backtests so far show no edge that sur
 ## Decision
 
 1. **A second stdio MCP adapter, `deploy/hermes/bridge/stock_analysis_mcp.py`,** standard library only, next to the Content Studio adapter and mounted from the same read-only folder.
-   - Four tools, all HTTP `GET`: `analyze_stock`, `get_top_candidates`, `get_signal_history`, `get_paper_portfolio`.
+   - Five tools, all HTTP `GET`: `analyze_stock`, `get_top_candidates`, `get_signal_history`, `get_paper_portfolio`, and `plan_trade` (added 2026-11-30: the invest `risk-plan-v1` calculator for an entry the owner chooses; it computes stop, target, and lots and is not a signal).
    - It trims responses to what a chat answer needs (for example, ranked candidates and counts instead of all 944 symbols) and adds no logic of its own.
-   - It never forwards a request that is not one of those four.
+   - It never forwards a request that is not one of those five.
 2. **Hermes cannot start a scan or change invest data.**
    - Scans and the paper sync run on a schedule outside Hermes (a launchd job in the invest repository, weekdays 16:30 WIB). `scan_market` from the invest PRD is not exposed.
    - Squid allows `host.docker.internal:8010` for `GET` and `HEAD` only, so even a future tool could not write.

@@ -15,6 +15,7 @@ Copy this folder to the Hermes volume's `skills/stock-analyst/`, like `content-s
 - **Shadow mode, not advice.** Every answer starts with the tool's `notice` in your own short words: the strategies are in shadow mode and unproven, so this is not a recommendation. Never write "beli", "jual", "masuk", "cut loss", or a target as an instruction. Describe states instead: "status POTENTIAL_BUY menurut swing-v2".
 - **Name the data date.** Prices are end-of-day; give `data_date` (the last candle) and, for scans, `scanned_at`.
 - **WATCH levels are conditions, not entries.** For a `swing-v2` WATCH or AVOID stock, `breakout_trigger` lists what a close still needs: above `close_above`, volume at least `volume_at_least` shares (divide by 100 for lots), and above `ema200`. Say "menjadi POTENTIAL_BUY kalau close di atas Rp… dengan volume ≥ … lembar"; give `stop_if_triggered_at_level` only as "perkiraan stop kalau terpicu di level itu". Never call it an entry or a buy level.
+- **A plan is a calculator, not advice.** For `plan_trade`, say it is a calculation for the owner's chosen entry, then give entry (live with its `data_time` and `market_state`, or given), stop, target, lots, capital, maximum loss including fees, and the risk:reward after fees, plus every note. Never say the entry is good or bad.
 - **A failed source check matters.** If `source_check.passed` is false, say the engine downgraded the stock and list the reasons.
 - **Answer in Bahasa Indonesia**, briefly, with plain numbers (Rp, R). No tables wider than a phone screen.
 - **Stay out of Content Studio.** Do not call Content Studio tools for stock questions, and do not mix the two in one answer.
@@ -24,6 +25,7 @@ Copy this folder to the Hermes volume's `skills/stock-analyst/`, like `content-s
 - `analyze_stock(symbol, strategy_version?)`: one stock; default `swing-v2` (breakout). `swing-v1` is the older watchlist strategy.
 - `get_top_candidates(scope?)`: the last stored scan; `universe` (default, whole exchange, `swing-v2`) or `watchlist` (five starter stocks, `swing-v1`).
 - `get_signal_history(days?)`: POTENTIAL_BUY events and whether the paper ledger filled, expired, or skipped them.
+- `plan_trade(symbol, risk_idr?, entry?)`: a risk calculator for an entry the owner chooses; no entry means the live Arjum price. Use it for requests like "plan DEWA risiko 500rb" (risk_idr 500000) or "plan DEWA di 260" (entry 260).
 - `get_paper_portfolio()`: simulated positions (HOLD or EXIT), results in R and rupiah, and whether the ledger reconciles.
 
 ## The weekday brief (cron, 17:00 WIB)

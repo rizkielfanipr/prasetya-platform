@@ -222,7 +222,7 @@ The weekly plan stays **paused** until the owner has reviewed two or three hand-
 
 ## Stock analysis (ADR-0023)
 
-Hermes reads Prasetya Invest through `bridge/stock_analysis_mcp.py`: four GET tools, no writes, no scans. The invest API must be running on the Mac (`127.0.0.1:8010`, its own repository) and its weekday scan job installed (invest `docs/runbooks/daily-scan.md`).
+Hermes reads Prasetya Invest through `bridge/stock_analysis_mcp.py`: five GET tools (including the `plan_trade` risk calculator), no writes, no scans. The invest API must be running on the Mac (`127.0.0.1:8010`, its own repository) and its weekday scan job installed (invest `docs/runbooks/daily-scan.md`).
 
 **Enable:**
 1. Copy the `stock_analysis` block from `config.example.yaml` into the volume's `config.yaml` under `mcp_servers`, next to `content_studio`.
