@@ -187,8 +187,12 @@ test('the calendar moves between months and opens an item', async ({ page }) => 
     const days = page.getByRole('list', { name: 'Konten bulan ini per hari' });
     await expect(days.getByRole('link', { name: /Kenapa website lambat merugikan bisnis/ })).toBeVisible();
 
+    // Two months ahead: next month's grid can show this week's muted days (e.g. Monday 30 Nov in December).
     await page.getByRole('link', { name: 'Bulan berikutnya' }).click();
     await expect(page).toHaveURL(/month=/);
+    const nextMonth = page.url();
+    await page.getByRole('link', { name: 'Bulan berikutnya' }).click();
+    await expect(page).not.toHaveURL(nextMonth);
     await expect(days.getByRole('link', { name: /Kenapa website lambat/ })).toHaveCount(0);
     await page.getByRole('link', { name: 'Bulan ini' }).click();
     await days.getByRole('link', { name: /Kenapa website lambat merugikan bisnis/ }).click();

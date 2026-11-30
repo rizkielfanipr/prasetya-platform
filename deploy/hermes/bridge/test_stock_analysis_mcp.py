@@ -86,6 +86,17 @@ class StockAdapterTest(unittest.TestCase):
         self.assertEqual(body["data"]["source_check"], {"passed": True, "reasons": []})
         self.assertNotIn("provider", json.dumps(body["data"]["components"]))
 
+    def test_watch_levels_pass_through_unchanged(self) -> None:
+        trigger = {"close_above": 5875.0, "volume_at_least": 72000000.0, "ema200": 5400.0, "atr14": 110.0,
+                   "stop_if_triggered_at_level": 5655.0}
+        FakeInvest.reply = {"status": 200, "body": {**ASSESSMENT, "status": "WATCH", "score": 67, "trade_plan": None,
+                                                    "source_check": None, "breakout_trigger": trigger}}
+
+        data = _text(bridge.call_invest("analyze_stock", {"symbol": "ASII"}))["data"]
+
+        self.assertEqual(data["breakout_trigger"], trigger)
+        self.assertIsNone(data["trade_plan"])
+
     def test_invalid_arguments_never_reach_the_api(self) -> None:
         for tool, arguments in (
             ("analyze_stock", {"symbol": "../ready"}),
