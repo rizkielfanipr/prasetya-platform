@@ -74,6 +74,8 @@ services:
 
   egress:
     image: ${EGRESS_IMAGE:?Pin ubuntu/squid:X.Y@sha256:... after the approved pull (docs/runbooks/content-studio-hermes.md)}
+    # The gateway's only way out: without this, a Mac or Docker restart leaves Telegram and every tool offline.
+    restart: unless-stopped
     volumes:
       - ./egress/squid.conf:/etc/squid/squid.conf:ro
       - ./egress/allowlist.txt:/etc/squid/allowlist.txt:ro
