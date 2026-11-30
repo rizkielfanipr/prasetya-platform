@@ -73,7 +73,7 @@ class StockAdapterTest(unittest.TestCase):
     def test_lists_exactly_the_four_read_tools(self) -> None:
         listed = bridge.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
         self.assertEqual({tool["name"] for tool in listed},
-                         {"analyze_stock", "get_top_candidates", "get_signal_history", "get_paper_portfolio"})
+                         {"analyze_stock", "get_top_candidates", "get_signal_history", "get_paper_portfolio", "plan_trade"})
 
     def test_analysis_is_a_get_with_v2_default_trimmed_and_labelled_shadow(self) -> None:
         result = bridge.call_invest("analyze_stock", {"symbol": "asii"})
@@ -105,6 +105,9 @@ class StockAdapterTest(unittest.TestCase):
             ("get_top_candidates", {"scope": "everything"}),
             ("get_signal_history", {"days": 0}),
             ("get_signal_history", {"days": True}),
+            ("plan_trade", {"symbol": "DEWA", "risk_idr": -1}),
+            ("plan_trade", {"symbol": "DEWA", "entry": "266"}),
+            ("plan_trade", {"symbol": "../x"}),
         ):
             with self.subTest(tool=tool, arguments=arguments):
                 self.assertTrue(bridge.call_invest(tool, arguments)["isError"])
@@ -136,6 +139,20 @@ class StockAdapterTest(unittest.TestCase):
         self.assertEqual([r["path"] for r in FakeInvest.requests],
                          ["/api/v1/scans/latest", "/api/v1/signals/history?days=7", "/api/v1/paper/portfolio"])
         self.assertEqual({r["method"] for r in FakeInvest.requests}, {"GET"})
+
+    def test_plan_trade_is_a_get_with_only_the_given_numbers(self) -> None:
+        FakeInvest.reply = {"status": 200, "body": {"code": "DEWA", "entry": 266.0, "entry_source": "live", "stop": 224.0,
+                                                    "target": 350.0, "lots": 116, "notes": [], "notice": "Kalkulator",
+                                                    "price": {"last_price": 266, "data_time": "16:14:56", "provider": "arjum"}}}
+
+        data = _text(bridge.call_invest("plan_trade", {"symbol": "dewa", "risk_idr": 500000}))["data"]
+        bridge.call_invest("plan_trade", {"symbol": "DEWA", "entry": 140, "risk_idr": 500000})
+
+        self.assertEqual([r["path"] for r in FakeInvest.requests],
+                         ["/api/v1/stocks/DEWA/plan?risk_idr=500000", "/api/v1/stocks/DEWA/plan?risk_idr=500000&entry=140"])
+        self.assertEqual({r["method"] for r in FakeInvest.requests}, {"GET"})
+        self.assertEqual((data["stop"], data["lots"], data["price"]["data_time"]), (224.0, 116, "16:14:56"))
+        self.assertNotIn("provider", data["price"])
 
     def test_maps_an_api_refusal_to_a_readable_tool_error(self) -> None:
         FakeInvest.reply = {"status": 503, "body": {"detail": {"code": "DATABASE_REQUIRED", "message": "Paper trading needs the database"}}}

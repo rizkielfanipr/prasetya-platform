@@ -77,7 +77,7 @@ mcp_servers:
         - complete_agent_run
       prompts: false
       resources: false
-  # Prasetya Invest, read-only (ADR-0023). Four GET tools; squid refuses any other method to port 8010.
+  # Prasetya Invest, read-only (ADR-0023). Five GET tools; squid refuses any other method to port 8010.
   stock_analysis:
     command: python3
     args: ["-I", "/opt/bridge/stock_analysis_mcp.py"]
@@ -91,5 +91,6 @@ mcp_servers:
         - get_top_candidates
         - get_signal_history
         - get_paper_portfolio
+        - plan_trade
       prompts: false
       resources: false
