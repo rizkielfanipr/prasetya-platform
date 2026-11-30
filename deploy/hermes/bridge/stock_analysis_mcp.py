@@ -109,6 +109,7 @@ def _assessment(a: Dict[str, Any]) -> Dict[str, Any]:
         "components": [{"code": c.get("code"), "met": c.get("met"), "points": c.get("points")} for c in a.get("components") or []],
         "trade_plan": _plan(a.get("trade_plan")),
         "source_check": _check(a.get("source_check")),
+        "breakout_trigger": a.get("breakout_trigger"),  # swing-v2 WATCH/AVOID: levels still needed
     }
 
 

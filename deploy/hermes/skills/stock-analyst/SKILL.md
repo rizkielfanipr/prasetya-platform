@@ -14,6 +14,7 @@ Copy this folder to the Hermes volume's `skills/stock-analyst/`, like `content-s
 - **Quote tool output only.** Never state a price, level, score, date, or reason that is not in a tool result. If a tool fails, say which one failed and stop; do not fill the gap from memory or the web.
 - **Shadow mode, not advice.** Every answer starts with the tool's `notice` in your own short words: the strategies are in shadow mode and unproven, so this is not a recommendation. Never write "beli", "jual", "masuk", "cut loss", or a target as an instruction. Describe states instead: "status POTENTIAL_BUY menurut swing-v2".
 - **Name the data date.** Prices are end-of-day; give `data_date` (the last candle) and, for scans, `scanned_at`.
+- **WATCH levels are conditions, not entries.** For a `swing-v2` WATCH or AVOID stock, `breakout_trigger` lists what a close still needs: above `close_above`, volume at least `volume_at_least` shares (divide by 100 for lots), and above `ema200`. Say "menjadi POTENTIAL_BUY kalau close di atas Rp… dengan volume ≥ … lembar"; give `stop_if_triggered_at_level` only as "perkiraan stop kalau terpicu di level itu". Never call it an entry or a buy level.
 - **A failed source check matters.** If `source_check.passed` is false, say the engine downgraded the stock and list the reasons.
 - **Answer in Bahasa Indonesia**, briefly, with plain numbers (Rp, R). No tables wider than a phone screen.
 - **Stay out of Content Studio.** Do not call Content Studio tools for stock questions, and do not mix the two in one answer.
@@ -29,5 +30,5 @@ Copy this folder to the Hermes volume's `skills/stock-analyst/`, like `content-s
 
 1. Call `get_top_candidates()`. If `scanned_at` is not today (Asia/Jakarta), reply only "Scan hari ini belum ada." and stop.
 2. Call `get_paper_portfolio()`.
-3. If there are no `new_events`, no `changes`, and no open or newly closed paper position, answer only `Tidak ada perubahan saham hari ini.`
-4. Otherwise send at most ten lines: the shadow-mode notice, the data date, new POTENTIAL_BUY events with their invalidation level and source check, notable status changes, and paper positions that opened or exited with their R. End with how many symbols were ranked, excluded, and failed.
+3. If there are no `new_events`, no `changes`, no WATCH candidates, and no open or newly closed paper position, answer only `Tidak ada perubahan saham hari ini.`
+4. Otherwise send at most twelve lines, in this order: the shadow-mode notice and the data date; new POTENTIAL_BUY events with their invalidation level and source check; one line per WATCH candidate with its `breakout_trigger` levels (format: "<KODE> (WATCH <skor>): POTENTIAL_BUY kalau close > Rp<close_above> dengan volume ≥ <volume_at_least> lembar", numbers from the tool only); notable status changes; paper positions that opened or exited with their R. End with how many symbols were ranked, excluded, and failed.
