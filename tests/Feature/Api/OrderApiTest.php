@@ -133,9 +133,9 @@ it('exposes no customer contact details or internal ids on public reads', functi
 });
 
 it('applies the CORS allowlist', function (): void {
-    $this->withHeaders(['Origin' => 'https://prasetyawebworks.web.id', 'Access-Control-Request-Method' => 'POST'])
+    $this->withHeaders(['Origin' => 'https://prasetyawebworks.id', 'Access-Control-Request-Method' => 'POST'])
         ->options('/api/v1/orders')
-        ->assertHeader('Access-Control-Allow-Origin', 'https://prasetyawebworks.web.id');
+        ->assertHeader('Access-Control-Allow-Origin', 'https://prasetyawebworks.id');
 
     $this->withHeaders(['Origin' => 'https://evil.example', 'Access-Control-Request-Method' => 'POST'])
         ->options('/api/v1/orders')

@@ -164,7 +164,7 @@ it('shows the week\'s theme composition and filters by theme', function (): void
         ->and($composition['unassigned'])->toBe(1)
         ->and(collect($composition['themes'])->pluck('count', 'name')->all())->toBe(['Edukasi' => 2, 'Promo' => 0])
         ->and($composition['themes'][0])->not->toHaveKey('targetShare')
-        ->and($monthItems("theme={$edukasi->public_id}"))->toHaveCount(2)
+        ->and($monthItems("month=2026-11&theme={$edukasi->public_id}"))->toHaveCount(2)
         ->and(contentPage("/content/calendar?view=list&theme={$edukasi->public_id}")['list']['meta']['total'])->toBe(2);
 });
 
