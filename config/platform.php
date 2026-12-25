@@ -9,7 +9,7 @@ return [
     // Customer return pages. A return is never evidence of payment.
     'return_urls' => [
         'WEBWORKS' => env('PAYMENT_RETURN_URL_WEBWORKS', 'https://prasetyawebworks.id/order/status/'),
-        'SATAMU' => env('PAYMENT_RETURN_URL_SATAMU', 'https://satamu.prasetyawebworks.web.id/order/status/'),
+        'SATAMU' => env('PAYMENT_RETURN_URL_SATAMU', 'https://satamu.prasetyawebworks.id/order/status/'),
     ],
 
     'payment_due_minutes' => (int) env('PAYMENT_DUE_MINUTES', 60),

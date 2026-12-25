@@ -184,11 +184,11 @@ jobs:
         run: |
           # The server must never serve the environment file or the source.
           for path in .env .env.example composer.json vendor/autoload.php; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://platform.prasetyawebworks.web.id/$path")
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://platform.prasetyawebworks.id/$path")
             if [ "$code" = 200 ]; then echo "::error::/$path is publicly readable: check the Nginx vhost (deploy/vps/nginx)"; exit 1; fi
           done
           for i in 1 2 3 4 5; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' https://platform.prasetyawebworks.web.id/api/v1/health)
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://platform.prasetyawebworks.id/api/v1/health)
             if [ "$code" = 200 ]; then echo "Healthy"; exit 0; fi
             sleep 5
           done
