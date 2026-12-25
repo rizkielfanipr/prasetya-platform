@@ -88,7 +88,7 @@ Once, as `ubuntu` with `sudo`. Each step is confirmed with the owner first.
 
 ## Static sites
 
-prasetya-webworks (`prasetyawebworks.web.id`, `www` redirects to it) and satamu-invitation (`satamu.prasetyawebworks.web.id`) are static Astro builds in `/var/www/sites/webworks` and `/var/www/sites/satamu`, owned by the `sites` user. Their own repositories deploy them (`VPS_SITES_SSH_KEY`, see each repository's `docs/deployment.md`).
+prasetya-webworks (`prasetyawebworks.id`, `www` redirects to it; `prasetyawebworks.web.id` is the old address) and satamu-invitation (`satamu.prasetyawebworks.web.id`) are static Astro builds in `/var/www/sites/webworks` and `/var/www/sites/satamu`, owned by the `sites` user. Their own repositories deploy them (`VPS_SITES_SSH_KEY`, see each repository's `docs/deployment.md`).
 
 Each key in `/home/sites/.ssh/authorized_keys` starts with `command="/usr/bin/rrsync -wo /var/www/sites/<site>",restrict`: it can only write into that folder, cannot read it back, and cannot run a command. Keep that prefix when replacing a key. Certificates: `certbot certonly --nginx --cert-name prasetyawebworks.web.id -d prasetyawebworks.web.id -d www.prasetyawebworks.web.id` and `certbot certonly --nginx -d satamu.prasetyawebworks.web.id`, renewed by the same timer.
 
@@ -115,7 +115,7 @@ PAYMENT_GATEWAY=duitku
 DUITKU_ENVIRONMENT=sandbox                 # production only after the sandbox checks pass
 DUITKU_MERCHANT_CODE=...
 DUITKU_API_KEY=...
-CORS_ALLOWED_ORIGINS=https://prasetyawebworks.web.id,https://satamu.prasetyawebworks.web.id
+CORS_ALLOWED_ORIGINS=https://prasetyawebworks.id,https://prasetyawebworks.web.id,https://satamu.prasetyawebworks.web.id
 CONTENT_TEXT_PROVIDER=none                 # until the AI runbook's steps are done
 CONTENT_HERMES_ENABLED=true                # the route is private (ADR-0021 §4); false is the kill switch
 ```

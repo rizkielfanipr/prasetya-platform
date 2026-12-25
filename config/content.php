@@ -74,7 +74,7 @@ return [
         // Lower trust: anyone can publish there.
         'user_generated_domains' => ['reddit.com', 'quora.com', 'medium.com', 'blogspot.com', 'wordpress.com', 'kaskus.co.id', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com', 'youtube.com', 'threads.net', 'linkedin.com'],
         // Official: government, education, and the brands' own sites.
-        'official_suffixes' => ['go.id', 'ac.id', 'sch.id', 'prasetyawebworks.web.id', 'prasetyawebworks.com'],
+        'official_suffixes' => ['go.id', 'ac.id', 'sch.id', 'prasetyawebworks.id', 'prasetyawebworks.web.id'],
         'summary_max_chars' => 600,
     ],
     // Hermes internal tool API (ADR-0019). Off: every /api/internal/* route is a 404. Never commit `true`.
