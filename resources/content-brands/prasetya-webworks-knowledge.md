@@ -272,7 +272,7 @@ Tim membantu proses peluncuran dan dapat menyediakan opsi dukungan lanjutan sesu
 - Katalog template dan informasi paket tersedia melalui website.
 - Email: `hello@prasetyawebworks.com`
 - WhatsApp bisnis: `+62 899 5449 805`
-- Live preview template yang aktif menggunakan domain `preview.prasetyawebworks.web.id`.
+- Live preview template yang aktif menggunakan domain `preview.prasetyawebworks.id`.
 - Satamu adalah brand undangan digital yang dipromosikan dari situs Prasetya Webworks melalui `satamu.prasetyawebworks.web.id`.
 
 Untuk CTA Instagram, arahkan pelanggan ke WhatsApp atau link bio. Jangan menuliskan URL profil Instagram, TikTok, Facebook, atau LinkedIn sebelum URL resmi menggantikan placeholder.
