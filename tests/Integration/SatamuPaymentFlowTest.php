@@ -23,7 +23,7 @@ use Illuminate\Testing\TestResponse;
  * through the real Duitku adapter with HTTP faked. Webworks behaviour is covered by the generic tests.
  */
 
-const SATAMU_ORIGIN = 'https://satamu.prasetyawebworks.web.id';
+const SATAMU_ORIGIN = 'https://satamu.prasetyawebworks.id';
 const INVOICE_URL = 'api-sandbox.duitku.com/api/merchant/createInvoice';
 const SATAMU_PAY_URL = 'https://app-sandbox.duitku.com/redirect_checkout?reference=DSATREF1';
 
@@ -275,7 +275,7 @@ describe('CORS', function (): void {
             ->assertForbidden()->assertJsonPath('error.code', 'ORIGIN_NOT_ALLOWED');
 
         expect(Order::query()->count())->toBe(0);
-    })->with(['https://satamu.prasetyawebworks.web.id.evil.example', 'http://satamu.prasetyawebworks.web.id', 'https://evil.example', 'http://localhost:4322']);
+    })->with(['https://satamu.prasetyawebworks.id.evil.example', 'http://satamu.prasetyawebworks.id', 'https://evil.example', 'http://localhost:4322']);
 
     it('allows a development origin only when it is configured explicitly', function (): void {
         config(['cors.allowed_origins' => [...config('cors.allowed_origins'), 'http://localhost:4322']]);

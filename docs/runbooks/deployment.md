@@ -79,7 +79,7 @@ Once, as `ubuntu` with `sudo`. Each step is confirmed with the owner first.
 2. **MySQL:** install `60-prasetya.cnf` and restart. Create the database `prasetya_platform` (`utf8mb4`) and a user `platform@localhost` with all privileges on it only. Generate its password on the server (`openssl rand -base64 30`) and put it straight into `shared/.env`.
 3. **User and folders:** `adduser --disabled-password deploy`; `/var/www/platform/{releases,shared/storage}` owned by `deploy`; `shared/.env` mode 600. Put the CI public key in `/home/deploy/.ssh/authorized_keys` and add `deploy` to `AllowUsers` in `/etc/ssh/sshd_config.d/00-prasetya-hardening.conf`. Install the sudoers file.
 4. **PHP-FPM:** install the pool, remove `www.conf`, `systemctl reload php8.4-fpm`.
-5. **TLS:** once `dig +short platform.prasetyawebworks.web.id` answers `43.157.251.197`: `certbot certonly --nginx -d platform.prasetyawebworks.web.id` while the stock default site is still on. Check renewal with `certbot renew --dry-run`.
+5. **TLS:** once `dig +short platform.prasetyawebworks.id` answers `43.157.251.197`: `certbot certonly --nginx -d platform.prasetyawebworks.id` while the stock default site is still on. Check renewal with `certbot renew --dry-run`.
 6. **Nginx:** install the vhost, remove `sites-enabled/default`, `nginx -t && systemctl reload nginx`.
 7. **`shared/.env`:** the values under **Production environment**. The owner types the Duitku keys. `APP_KEY` is generated on the server: `php8.4 -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'`.
 8. **CI:** create a key pair for CI (`ssh-keygen -t ed25519 -N '' -f deploy_ci`), set the private half with `gh secret set VPS_DEPLOY_SSH_KEY < deploy_ci` without printing it, delete the local copy, then `gh variable set VPS_DEPLOY --body on` and run the workflow.
@@ -88,7 +88,7 @@ Once, as `ubuntu` with `sudo`. Each step is confirmed with the owner first.
 
 ## Static sites
 
-prasetya-webworks (`prasetyawebworks.id`, `www` redirects to it; `prasetyawebworks.web.id` is the old address) and satamu-invitation (`satamu.prasetyawebworks.web.id`) are static Astro builds in `/var/www/sites/webworks` and `/var/www/sites/satamu`, owned by the `sites` user. Their own repositories deploy them (`VPS_SITES_SSH_KEY`, see each repository's `docs/deployment.md`).
+prasetya-webworks (`prasetyawebworks.id`, `www` redirects to it; `prasetyawebworks.web.id` is the old address) and satamu-invitation (`satamu.prasetyawebworks.id`) are static Astro builds in `/var/www/sites/webworks` and `/var/www/sites/satamu`, owned by the `sites` user. Their own repositories deploy them (`VPS_SITES_SSH_KEY`, see each repository's `docs/deployment.md`).
 
 Each key in `/home/sites/.ssh/authorized_keys` starts with `command="/usr/bin/rrsync -wo /var/www/sites/<site>",restrict`: it can only write into that folder, cannot read it back, and cannot run a command. Keep that prefix when replacing a key. Certificates: `certbot certonly --nginx --cert-name prasetyawebworks.web.id -d prasetyawebworks.web.id -d www.prasetyawebworks.web.id` and `certbot certonly --nginx -d satamu.prasetyawebworks.web.id`, renewed by the same timer.
 
@@ -100,7 +100,7 @@ Each key in `/home/sites/.ssh/authorized_keys` starts with `command="/usr/bin/rr
 APP_ENV=production
 APP_DEBUG=false
 APP_KEY=...                                # generated on the server
-APP_URL=https://platform.prasetyawebworks.web.id
+APP_URL=https://platform.prasetyawebworks.id
 LOG_LEVEL=info
 DB_DATABASE=prasetya_platform
 DB_USERNAME=platform
@@ -115,7 +115,7 @@ PAYMENT_GATEWAY=duitku
 DUITKU_ENVIRONMENT=sandbox                 # production only after the sandbox checks pass
 DUITKU_MERCHANT_CODE=...
 DUITKU_API_KEY=...
-CORS_ALLOWED_ORIGINS=https://prasetyawebworks.id,https://prasetyawebworks.web.id,https://satamu.prasetyawebworks.web.id
+CORS_ALLOWED_ORIGINS=https://prasetyawebworks.id,https://prasetyawebworks.web.id,https://satamu.prasetyawebworks.id,https://satamu.prasetyawebworks.web.id
 CONTENT_TEXT_PROVIDER=none                 # until the AI runbook's steps are done
 CONTENT_HERMES_ENABLED=true                # the route is private (ADR-0021 §4); false is the kill switch
 ```
@@ -142,17 +142,17 @@ Satamu uses the same order and Duitku core ([ADR-0008](../decisions/0008-satamu-
 
 | Setting | Production value |
 |---|---|
-| `PAYMENT_RETURN_URL_SATAMU` | `https://satamu.prasetyawebworks.web.id/order/status/` |
-| `CORS_ALLOWED_ORIGINS` | includes `https://satamu.prasetyawebworks.web.id`, never a `localhost` origin |
+| `PAYMENT_RETURN_URL_SATAMU` | `https://satamu.prasetyawebworks.id/order/status/` |
+| `CORS_ALLOWED_ORIGINS` | includes `https://satamu.prasetyawebworks.id`, never a `localhost` origin |
 | `PAYMENT_GATEWAY` / `DUITKU_*` | unchanged: Satamu shares the merchant project and callback URL |
 | Satamu packages | inactive until the business approves names and prices |
 
 ### Rollout
 
 1. Back up the database (see below).
-2. Deploy the platform. Satamu packages stay inactive: check `curl -s 'https://platform.prasetyawebworks.web.id/api/v1/packages?application_code=SATAMU'` returns an empty `data`.
+2. Deploy the platform. Satamu packages stay inactive: check `curl -s 'https://platform.prasetyawebworks.id/api/v1/packages?application_code=SATAMU'` returns an empty `data`.
 3. Deploy Satamu with `PUBLIC_PLATFORM_API_URL` unset and confirm the order form offers WhatsApp only.
-4. Check CORS from the Satamu origin: `curl -si -X OPTIONS https://platform.prasetyawebworks.web.id/api/v1/orders -H 'Origin: https://satamu.prasetyawebworks.web.id' -H 'Access-Control-Request-Method: POST' | grep -i access-control-allow-origin`.
+4. Check CORS from the Satamu origin: `curl -si -X OPTIONS https://platform.prasetyawebworks.id/api/v1/orders -H 'Origin: https://satamu.prasetyawebworks.id' -H 'Access-Control-Request-Method: POST' | grep -i access-control-allow-origin`.
 5. Staging or local with the fake gateway, then one Duitku sandbox payment from Satamu: callback, transaction check, return, status page, back office.
 6. With the owner's approval only, activate each approved package and confirm the price:
 
@@ -161,7 +161,7 @@ Satamu uses the same order and Duitku core ([ADR-0008](../decisions/0008-satamu-
    ```
 
    The command shows code, brand, name, and price and asks for confirmation; the audit log records `package.activated` with the reason.
-7. In satamu-invitation, set `PUBLIC_PLATFORM_API_URL: 'https://platform.prasetyawebworks.web.id'` in `.github/workflows/deploy.yml` and push to `main`.
+7. In satamu-invitation, set `PUBLIC_PLATFORM_API_URL: 'https://platform.prasetyawebworks.id'` in `.github/workflows/deploy.yml` and push to `main`.
 8. Watch the first orders: Transaksi → Semua filtered by Satamu, Pengaturan → Log Gateway, Transaksi → Perlu Ditinjau, failed jobs, and the `operations` log.
 
 ### Rollback
@@ -174,7 +174,7 @@ Satamu uses the same order and Duitku core ([ADR-0008](../decisions/0008-satamu-
 ## Verify
 
 ```sh
-curl -s https://platform.prasetyawebworks.web.id/api/v1/health
+curl -s https://platform.prasetyawebworks.id/api/v1/health
 ```
 
 Then sign in, and on Pengaturan confirm the gateway shows credentials installed and the environment is right. Do not run a real transaction without an explicit decision by the owner: see M12.
