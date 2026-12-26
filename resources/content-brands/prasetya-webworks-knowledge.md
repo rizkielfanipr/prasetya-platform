@@ -270,7 +270,7 @@ Tim membantu proses peluncuran dan dapat menyediakan opsi dukungan lanjutan sesu
 
 - Website: `https://prasetyawebworks.web.id`
 - Katalog template dan informasi paket tersedia melalui website.
-- Email: `hello@prasetyawebworks.com`
+- Email: `hello@prasetyawebworks.id`
 - WhatsApp bisnis: `+62 899 5449 805`
 - Live preview template yang aktif menggunakan domain `preview.prasetyawebworks.id`.
 - Satamu adalah brand undangan digital yang dipromosikan dari situs Prasetya Webworks melalui `satamu.prasetyawebworks.web.id`.
