@@ -25,6 +25,7 @@ SumoPod VPS `43.157.251.197`, Ubuntu 24.04. Admin login `ubuntu` with the key `~
 | `bin/platform-backup` | `/usr/local/sbin/platform-backup`, mode 755 |
 | `nginx/sites.conf` | `/etc/nginx/sites-available/sites`, linked from `sites-enabled/` (static sites) |
 | `nginx/static-site.conf` | `/etc/nginx/snippets/static-site.conf` |
+| `nginx/satamu-soon.html` | `/var/www/html/satamu-soon.html` (shown while Satamu is closed, see `sites.conf`) |
 | `nginx/hermes-api.conf` | `/etc/nginx/sites-available/hermes-api`, linked from `sites-enabled/` (loopback listener for the Hermes tunnel, ADR-0021) |
 | `cloudflared/cloudflared-hermes.service` | `/etc/systemd/system/cloudflared-hermes.service`; its token in `/etc/cloudflared/hermes.env` (root, 600) |
 
